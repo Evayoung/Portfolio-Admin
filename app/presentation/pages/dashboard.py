@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fasthtml.common import A, Div, H2, H3, P, Span, Strong
 from faststrap import Card, Col, Fx, Icon, Row, SEO
-from faststrap.presets import AutoRefresh, LazyLoad
+from faststrap.presets import AutoRefresh
 
 from app.config import settings
 from app.domain.models import AdminMetric
@@ -66,44 +66,28 @@ def _workspace_status_card(projects, blog, submissions, deals, cv) -> Div:
 
     def _stat(label: str, primary: str, note: str) -> Div:
         return Div(
-            Div(
-                Span(label, cls="admin-field-label"),
-                Strong(primary),
-            ),
-            P(note, cls="admin-project-meta mb-0 mt-1"),
-            cls="admin-detail-block",
+            Span(label, cls="admin-field-label"),
+            Strong(primary, cls="admin-overview-status-value"),
+            P(note, cls="admin-project-meta mb-0"),
+            cls="admin-overview-status-stat",
         )
 
     return Card(
         Div(
             H2("Workspace Status", cls="admin-section-title"),
-            P(
-                "Live counts pulled directly from each content module.",
-                cls="admin-module-copy",
-            ),
-            Row(
-                Col(
-                    _stat("Projects", str(projects.total), f"{projects.featured} featured"),
-                    _stat("Blog Posts", str(blog.total), f"{blog.published} published"),
-                    _stat("CV Entries", str(cv.work_items), f"{cv.certifications} certifications"),
-                    span=12,
-                    md=6,
-                    cls="admin-cv-side-stack",
-                ),
-                Col(
-                    _stat("Submissions", str(submissions.total), f"{submissions.new_items} open · needs review"),
-                    _stat("Active Deals", str(deals.total), f"{deals.proposals} proposals · {deals.invoices} invoices"),
-                    span=12,
-                    md=6,
-                    cls="admin-cv-side-stack mt-4 mt-md-0",
-                ),
-                cls="g-4 mt-1",
+            P("Live counts pulled directly from each content module.", cls="admin-module-copy"),
+            Div(
+                _stat("Projects", str(projects.total), f"{projects.featured} featured"),
+                _stat("Blog Posts", str(blog.total), f"{blog.published} published"),
+                _stat("CV Entries", str(cv.work_items), f"{cv.certifications} certifications"),
+                _stat("Submissions", str(submissions.total), f"{submissions.new_items} open - needs review"),
+                _stat("Active Deals", str(deals.total), f"{deals.proposals} proposals - {deals.invoices} invoices"),
+                cls="admin-overview-status-grid mt-3",
             ),
             cls="admin-panel-stack",
         ),
         cls="admin-surface-card",
     )
-
 
 def _live_metrics() -> tuple[AdminMetric, ...]:
     """Compute live metrics from repository summaries."""
@@ -150,7 +134,7 @@ def overview_page() -> tuple:
     modules = Row(*[_module_card(item) for item in MODULES], cls="g-4")
 
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | Overview",
             description="Admin dashboard shell for managing NeoPortfolio content and submissions.",
             url=settings.base_url,
@@ -158,13 +142,7 @@ def overview_page() -> tuple:
         *page_frame(
             metrics,
             SectionWrap("Content Modules", modules),
-            LazyLoad(
-                endpoint="/dashboard/workspace-status",
-                placeholder=Div(
-                    Div(cls="placeholder-glow"),
-                    cls="admin-surface-card placeholder-height-sm",
-                ),
-            ),
+            _workspace_status_partial(),
             current="/",
             title="Overview",
         ),

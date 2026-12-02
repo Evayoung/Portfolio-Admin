@@ -76,7 +76,7 @@ def ai_assistant_page() -> tuple:
         cls="admin-surface-card h-100",
     )
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | AI Draft Assistant",
             description="Generate proposals, quotes, invoices, scope, and payment drafts with Groq AI.",
             url=f"{settings.base_url}/ai-assistant",

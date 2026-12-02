@@ -5,6 +5,9 @@ HTMX-powered pagination and live search.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+from urllib.parse import quote
+
 from fasthtml.common import Div, P, Span 
 from faststrap import Icon
 from starlette.requests import Request
@@ -17,11 +20,12 @@ from app.presentation.crud_helpers import (
 ) 
 from app.presentation.shell import page_frame
 from app.schema import TABLES, TableConfig
+from app.infrastructure.supabase_client import service_role_is_configured
 
 
 # ── Supabase REST helpers (local to this module) ──────────────────────────
 
-def _rest_request(method: str, path: str, *, payload=None, prefer=None, query="", use_service_role=False):
+def _rest_request(method: str, path: str, *, payload=None, prefer=None, query="", use_service_role=False, with_count=False):
     """Generic Supabase REST request."""
     import json
     import ssl
@@ -30,11 +34,15 @@ def _rest_request(method: str, path: str, *, payload=None, prefer=None, query=""
     from app.infrastructure.supabase_client import service_role_is_configured
 
     if not settings.supabase_url:
-        return []
+        raise RuntimeError("Supabase is not configured for resource data access.")
 
     headers = {
         "Content-Type": "application/json",
     }
+    if method != "GET":
+        if not service_role_is_configured():
+            raise RuntimeError("Supabase service-role access is required for resource writes.")
+        use_service_role = True
     if use_service_role and service_role_is_configured():
         headers["apikey"] = settings.supabase_service_role_key
         headers["Authorization"] = f"Bearer {settings.supabase_service_role_key}"
@@ -52,42 +60,61 @@ def _rest_request(method: str, path: str, *, payload=None, prefer=None, query=""
     ctx = ssl.create_default_context()
     with urlopen(req, timeout=20, context=ctx) as resp:
         raw = resp.read()
+        count = None
+        if resp.headers.get("Content-Range"):
+            try:
+                count = int(resp.headers["Content-Range"].rsplit("/", 1)[1])
+            except (ValueError, IndexError):
+                count = None
         if not raw:
-            return None
-        return json.loads(raw.decode())
+            data = None
+        else:
+            data = json.loads(raw.decode())
+        return (data, count) if with_count else data
+
+
+@dataclass(frozen=True)
+class ResourceListResult:
+    rows: list[dict]
+    total: int
+    error: str = ""
+
+
+@dataclass(frozen=True)
+class ResourceLookupResult:
+    row: dict | None = None
+    error: str = ""
 
 
 def _list_rows(table: str, *, page: int = 1, per_page: int = 25, order: str = "created_at.desc",
-               search_col: str = "", search_q: str = "") -> tuple[list[dict], int]:
-    """Fetch rows with pagination. Returns (rows, total_count)."""
+               search_col: str = "", search_q: str = "") -> ResourceListResult:
+    """Fetch a page and exact count; failures remain distinguishable from empty data."""
     # Fetch page
     offset = (page - 1) * per_page
-    query = f"?select=*&order={order}&limit={per_page}&offset={offset}"
+    query = f"?select=*&order={quote(order, safe='.,')}&limit={per_page}&offset={offset}"
     if search_col and search_q:
-        query += f"&{search_col}=ilike.*{search_q}*"
+        query += f"&{quote(search_col, safe='_')}=ilike.{quote('*' + search_q + '*', safe='*')}"
     try:
-        rows = _rest_request("GET", table, query=query)
+        rows, total = _rest_request("GET", table, query=query, prefer="count=exact", with_count=True)
         if not isinstance(rows, list):
             rows = []
+        return ResourceListResult(rows, total if total is not None else len(rows))
     except Exception as exc:
-        print(f"[resource] Error fetching {table}: {exc}")
-        rows = []
-
-    # Use len(rows) as total (simple approach; full count requires separate query)
-    total = len(rows)
-    return rows, total
+        return ResourceListResult([], 0, str(exc))
 
 
-def _get_row(table: str, pk: str, pk_value: str) -> dict | None:
+
+
+def _get_row(table: str, pk: str, pk_value: str) -> ResourceLookupResult:
     """Fetch a single row by primary key."""
-    query = f"?select=*&{pk}=eq.{pk_value}&limit=1"
+    query = f"?select=*&{quote(pk, safe='_')}=eq.{quote(pk_value, safe='')}&limit=1"
     try:
         rows = _rest_request("GET", table, query=query)
         if isinstance(rows, list) and rows:
-            return rows[0]
-    except Exception:
-        pass
-    return None
+            return ResourceLookupResult(row=rows[0])
+        return ResourceLookupResult()
+    except Exception as exc:
+        return ResourceLookupResult(error=str(exc))
 
 
 def _upsert_row(table: str, payload: dict) -> None:
@@ -97,7 +124,7 @@ def _upsert_row(table: str, payload: dict) -> None:
 
 def _delete_row(table: str, pk: str, pk_value: str) -> None:
     """Delete a row by primary key."""
-    _rest_request("DELETE", table, query=f"?{pk}=eq.{pk_value}")
+    _rest_request("DELETE", table, query=f"?{quote(pk, safe='_')}=eq.{quote(pk_value, safe='')}")
 
 
 # ── Auth check ────────────────────────────────────────────────────────────
@@ -121,6 +148,8 @@ def _resource_page_content(config: TableConfig, rows: list[dict], total: int,
         status_alert = Div("Record deleted.", cls="alert alert-warning")
     elif status == "error":
         status_alert = Div("An error occurred. Please try again.", cls="alert alert-danger")
+    elif status == "load_error":
+        status_alert = Div("Could not load records. Check the Supabase connection and retry. An empty list is shown only after a successful response.", cls="alert alert-danger")
 
     content = [
         status_alert,
@@ -144,8 +173,10 @@ def _resource_page_content(config: TableConfig, rows: list[dict], total: int,
     )
 
     # Create form (non-readonly only)
-    if not config.readonly:
+    if not config.readonly and service_role_is_configured():
         content.append(resource_form(config))
+    elif not config.readonly:
+        content.append(Div("Admin write access is unavailable. Configure the Supabase service-role key to create or edit records.", cls="alert alert-warning"))
 
     # Data table
     content.append(resource_table(config, rows, page=page, total=total))
@@ -168,13 +199,10 @@ def register_resource_routes(app):
         if not config:
             return RedirectResponse("/")
 
-        try:
-            rows, total = _list_rows(config.table, page=page, order=config.order)
-        except Exception as exc:
-            import traceback
-            traceback.print_exc()
-            rows, total = [], 0
-            status = f"Error loading data: {exc}"
+        result = _list_rows(config.table, page=page, order=config.order)
+        rows, total = result.rows, result.total
+        if result.error:
+            status = "load_error"
 
         try:
             content = _resource_page_content(config, rows, total, page=page, status=status)
@@ -200,8 +228,10 @@ def register_resource_routes(app):
         if not config:
             return ""
 
-        rows, total = _list_rows(config.table, page=page, order=config.order)
-        return resource_table(config, rows, page=page, total=total)
+        result = _list_rows(config.table, page=page, order=config.order)
+        if result.error:
+            return Div(P("Could not load records. Check the Supabase connection and retry.", cls="mb-0"), cls="alert alert-danger")
+        return resource_table(config, result.rows, page=page, total=result.total)
 
     @app.get("/resource/{key}/{pk_value:path}")
     def resource_edit(request: Request, key: str, pk_value: str):
@@ -213,14 +243,22 @@ def register_resource_routes(app):
         if not config:
             return RedirectResponse("/")
 
-        row = _get_row(config.table, config.pk, pk_value)
-        if not row:
+        lookup = _get_row(config.table, config.pk, pk_value)
+        if lookup.error:
+            return page_frame(
+                Div(P("Could not load this record. Check the Supabase connection and retry.", cls="mb-0"), cls="alert alert-danger"),
+                current=f"/resource/{key}", title=f"Load {config.label.rstrip('s')}",
+            )
+        row = lookup.row
+        if row is None:
             return RedirectResponse(f"/resource/{key}?status=error")
 
         content = _resource_page_content(config, [], 0)
         # Replace the form with an edit form
-        if not config.readonly:
+        if not config.readonly and service_role_is_configured():
             content[1:2] = [resource_form(config, row=row)]
+        elif not config.readonly:
+            content[1:2] = [Div("Admin write access is unavailable. This record is shown read-only until service-role access is configured.", cls="alert alert-warning")]
 
         return page_frame(
             *content,
@@ -257,16 +295,22 @@ def register_resource_routes(app):
         pk_value = str(form.get(config.pk, "")).strip()
 
         try:
-            if pk_value and config.pk_kind != "generated":
+            if pk_value:
                 payload[config.pk] = pk_value
-                _upsert_row(config.table, payload)
-            elif pk_value:
-                payload[config.pk] = pk_value
-                _upsert_row(config.table, payload)
-            else:
-                _upsert_row(config.table, payload)
-        except Exception as exc:
-            return RedirectResponse(f"/resource/{key}?status=error: {exc}")
+            _upsert_row(config.table, payload)
+        except Exception:
+            return RedirectResponse(f"/resource/{key}?status=error", status_code=303)
+
+        try:
+            from app.infrastructure.audit_repository import record_audit_event
+            record_audit_event(
+                action="resource_updated" if pk_value else "resource_created",
+                target_type=config.table,
+                target_id=pk_value,
+                actor_email=str(request.session.get("admin_login_email") or ""),
+            )
+        except Exception:
+            pass
 
         return RedirectResponse(f"/resource/{key}?status=saved", status_code=303)
 
@@ -283,8 +327,16 @@ def register_resource_routes(app):
         try:
             _delete_row(config.table, config.pk, pk_value)
         except Exception:
+            return Div(P("Delete failed. The record is still available; check the database connection and retry.", cls="mb-0"), cls="alert alert-danger")
+
+        try:
+            from app.infrastructure.audit_repository import record_audit_event
+            record_audit_event(action="resource_deleted", target_type=config.table, target_id=pk_value, actor_email=str(request.session.get("admin_login_email") or ""))
+        except Exception:
             pass
 
         # Return the updated table via HTMX
-        rows, total = _list_rows(config.table, order=config.order)
-        return resource_table(config, rows, total=total)
+        result = _list_rows(config.table, order=config.order)
+        if result.error:
+            return Div(P("The record could not be deleted because the list could not be refreshed. Reload this page before retrying.", cls="mb-0"), cls="alert alert-danger")
+        return resource_table(config, result.rows, total=result.total)

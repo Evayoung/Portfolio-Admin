@@ -5,15 +5,12 @@ from __future__ import annotations
 from typing import Any
 
 from fasthtml.common import Option, Select
-from starlette.responses import Response
 
 try:
     from ..infrastructure.blog_repository import get_blog_post, get_blog_workspace_summary, list_blog_categories, list_blog_posts, save_blog_post
-    from ..presentation.page_helpers import toast_fragment
     from ..presentation.pages.blog_admin import blog_edit_page, blog_save_status_fragment, blog_workspace_page
 except ImportError:
     from infrastructure.blog_repository import get_blog_post, get_blog_workspace_summary, list_blog_categories, list_blog_posts, save_blog_post
-    from presentation.page_helpers import toast_fragment
     from presentation.pages.blog_admin import blog_edit_page, blog_save_status_fragment, blog_workspace_page
 
 
@@ -76,9 +73,12 @@ def setup_blog_routes(app: Any) -> None:
             published=bool(published),
         )
         if result.success:
-            return (
-                Response("", status_code=200, headers={"HX-Refresh": "true"}),
-                toast_fragment("Blog post saved", result.message),
+            return blog_save_status_fragment(
+                "Blog post saved",
+                result.message,
+                tone="success",
+                slug=result.slug,
+                published=bool(published),
             )
         title_text = "Save not completed"
-        return blog_save_status_fragment(title_text, result.message, tone=result.tone, slug=result.slug or "")
+        return blog_save_status_fragment(title_text, result.message, tone=result.tone, slug=result.slug or "", published=bool(published))

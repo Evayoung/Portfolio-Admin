@@ -46,10 +46,12 @@ def setup_auth_routes(app: Any) -> None:
             )
         session["admin_authenticated"] = True
         session["admin_login_email"] = result.login_email
+        import secrets
+        session["_csrf_token"] = secrets.token_urlsafe(32)
         session["expires_at"] = _time.time() + (8 * 3600)  # 8-hour session
         return Redirect(_safe_next_path(next_path))
 
-    @app.get("/logout")
+    @app.post("/logout")
     def logout(session) -> Any:
         session.clear()
         return Redirect("/login")

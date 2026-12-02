@@ -56,7 +56,6 @@ def login_page(*, next_path: str = "/", message: str = "", tone: str = "info", l
             Div(admin_logo(profile), cls="admin-login-logo"),
             P(display_name, cls="admin-kicker mb-2"),
             H2("Sign In", cls="admin-login-title"),
-            P("Please sign in to access the dashboard.", cls="admin-module-copy"),
             login_form,
             Div(
                 A("View Public Site", href=public_site_url(profile), target="_blank", rel="noreferrer", cls="btn admin-install-btn w-100 mt-3"),
@@ -68,7 +67,7 @@ def login_page(*, next_path: str = "/", message: str = "", tone: str = "info", l
     )
 
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | Sign In",
             description="Sign in to the Neo Admin publishing dashboard.",
             url=f"{settings.base_url}/login",

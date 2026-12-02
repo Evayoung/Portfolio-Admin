@@ -8,7 +8,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from app.config import settings
-from app.domain.models import AdminHomeContent, AdminPricingTier, AdminService, AdminTestimonial, ContentSaveResult
+from app.domain.models import AdminHomeContent, AdminPricingTier, AdminService, AdminTestimonial, ContentListResult, ContentSaveResult, HomeContentResult
 from app.infrastructure.supabase_client import service_role_is_configured
 
 
@@ -61,6 +61,15 @@ def list_services() -> tuple[AdminService, ...]:
     )
 
 
+def list_services_result() -> ContentListResult:
+    if not service_role_is_configured():
+        return ContentListResult(configured=False)
+    try:
+        return ContentListResult(items=list_services())
+    except Exception as exc:
+        return ContentListResult(error=str(exc))
+
+
 def list_pricing_tiers() -> tuple[AdminPricingTier, ...]:
     if not service_role_is_configured():
         return ()
@@ -79,6 +88,15 @@ def list_pricing_tiers() -> tuple[AdminPricingTier, ...]:
     )
 
 
+def list_pricing_tiers_result() -> ContentListResult:
+    if not service_role_is_configured():
+        return ContentListResult(configured=False)
+    try:
+        return ContentListResult(items=list_pricing_tiers())
+    except Exception as exc:
+        return ContentListResult(error=str(exc))
+
+
 def list_testimonials() -> tuple[AdminTestimonial, ...]:
     if not service_role_is_configured():
         return ()
@@ -94,6 +112,15 @@ def list_testimonials() -> tuple[AdminTestimonial, ...]:
         )
         for row in rows or []
     )
+
+
+def list_testimonials_result() -> ContentListResult:
+    if not service_role_is_configured():
+        return ContentListResult(configured=False)
+    try:
+        return ContentListResult(items=list_testimonials())
+    except Exception as exc:
+        return ContentListResult(error=str(exc))
 
 
 def _save_children(table: str, foreign_key: str, record_id: str, labels: tuple[str, ...]) -> None:
@@ -238,6 +265,15 @@ def get_site_home_content() -> AdminHomeContent | None:
         },
     )
     return _home_content_from_row(rows[0]) if isinstance(rows, list) and rows else None
+
+
+def get_site_home_content_result() -> HomeContentResult:
+    if not service_role_is_configured():
+        return HomeContentResult(configured=False)
+    try:
+        return HomeContentResult(item=get_site_home_content())
+    except Exception as exc:
+        return HomeContentResult(error=str(exc))
 
 
 def _parse_lines(raw: str, *, maximum: int, field: str) -> tuple[str, ...]:

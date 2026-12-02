@@ -9,7 +9,7 @@ from app.domain.models import AdminHomeContent, AdminPricingTier, AdminService, 
 from app.infrastructure.cv_repository import list_core_skills, list_work_history
 from app.infrastructure.supabase_client import service_role_is_configured
 from app.infrastructure.media_repository import list_media_assets
-from app.infrastructure.website_content_repository import get_site_home_content, list_pricing_tiers, list_services, list_testimonials
+from app.infrastructure.website_content_repository import get_site_home_content_result, list_pricing_tiers_result, list_services_result, list_testimonials_result
 from app.presentation.media_picker import media_picker_field
 from app.presentation.page_helpers import status_alert
 from app.presentation.shell import brand_profile, page_frame, public_site_url
@@ -40,8 +40,7 @@ def _textarea(label: str, name: str, value: str = "", *, required: bool = False,
 
 def _record_list(items, section: str, selected_id: str):
     if not items:
-        message = "Connect Supabase admin access to load and edit these public records." if not service_role_is_configured() else f"No {section} have been added yet. Create the first one in the editor."
-        return EmptyState(icon="database", title=f"No {section} available", description=message, cls="py-4")
+        return EmptyState(icon="database", title=f"No {section} have been added yet", description="Create the first public record in the editor.", cls="py-4")
     return Div(
         *[
             A(
@@ -64,6 +63,15 @@ def _record_list(items, section: str, selected_id: str):
             for item in items
         ],
         cls="admin-workspace-list",
+    )
+
+
+def _list_failure_panel(section: str, *, configured: bool, error: str) -> Div:
+    message = "Connect Supabase admin access to read these records." if not configured else f"Could not load {section}. Check the Supabase connection, then retry. {error}"
+    return Div(
+        status_alert("Records unavailable", message, "warning" if not configured else "danger"),
+        A("Retry", href=f"/{section}", cls="btn admin-muted-btn btn-sm") if configured else "",
+        cls="admin-panel-stack",
     )
 
 
@@ -161,7 +169,9 @@ def website_content_page(section: str, *, item_id: str = "", new: bool = False):
     is_services = section == "services"
     is_pricing = section == "pricing"
     title = "Services" if is_services else "Pricing" if is_pricing else "Testimonials"
-    items = list_services() if is_services else list_pricing_tiers() if is_pricing else list_testimonials()
+    listing = list_services_result() if is_services else list_pricing_tiers_result() if is_pricing else list_testimonials_result()
+    items = listing.items
+    list_error = listing.error
     selected = next((item for item in items if item.id == item_id), None) if item_id else None
     editing = bool(selected or new)
     count_label = f"{len(items)} public {title.lower()} records"
@@ -169,8 +179,9 @@ def website_content_page(section: str, *, item_id: str = "", new: bool = False):
         Div(
             Div(H3(title, cls="admin-subsection-title mb-0"), Span(f"{len(items)}", cls="badge text-bg-secondary"), cls="d-flex justify-content-between align-items-center"),
             P("Choose a record to edit, or create a new one. Hidden records stay in Admin and are excluded from public pages.", cls="admin-module-copy small"),
-            _record_list(items, section, item_id),
-            A(Icon("plus-lg", cls="me-1"), f"New {title[:-1] if is_services else 'Tier' if is_pricing else 'Testimonial'}", href=f"/{section}?new=1", cls="btn admin-module-btn w-100 mt-3"),
+            status_alert("Live content connection ready", "These are saved Supabase records.", "success") if listing.configured and not listing.error else "",
+            _list_failure_panel(section, configured=listing.configured, error=listing.error) if not listing.configured or listing.error else _record_list(items, section, item_id),
+            A(Icon("plus-lg", cls="me-1"), f"New {title[:-1] if is_services else 'Tier' if is_pricing else 'Testimonial'}", href=f"/{section}?new=1", cls="btn admin-module-btn w-100 mt-3") if listing.configured and not listing.error else "",
             cls="admin-panel-stack",
         ),
         cls="admin-surface-card h-100",
@@ -249,7 +260,15 @@ def _home_form(item: AdminHomeContent, image_assets):
 
 
 def home_content_page():
-    item = get_site_home_content()
+    load_error = ""
+    try:
+        content_result = get_site_home_content_result()
+        item = content_result.item
+        if content_result.error:
+            load_error = f"Could not load homepage content. Check the Supabase connection, then retry. {content_result.error}"
+    except Exception:
+        item = None
+        load_error = "Could not load homepage content. Check the Supabase connection, then retry."
     image_assets = list_media_assets(kind="image")
     cv_work = list_work_history()
     cv_skills = list_core_skills()
@@ -266,7 +285,9 @@ def home_content_page():
         H3("Home page content", cls="admin-subsection-title"),
         P("Edit homepage-specific hero and About copy, stats, highlights, search keywords, and image assignments here.", cls="admin-module-copy"),
         status_alert("Admin write access unavailable", "Configure the Supabase service role in the Admin runtime before saving.", "warning") if not service_role_is_configured() else "",
-        status_alert("Home content not initialized", "Apply the home content database migration before editing this record.", "info") if item is None else "",
+        status_alert("Homepage content could not be loaded", load_error, "danger") if load_error else "",
+        A("Retry", href="/website-content", cls="btn admin-muted-btn btn-sm") if load_error else "",
+        status_alert("Saved homepage content unavailable", "Connect Supabase admin access to read the saved homepage content." if not content_result.configured else "Apply the home content database migration before editing this record.", "warning" if not content_result.configured else "info") if item is None and not load_error else "",
         Div(id="website-home-save-status"),
         _home_form(item, image_assets) if item else "",
         cls="admin-surface-card admin-panel-stack",

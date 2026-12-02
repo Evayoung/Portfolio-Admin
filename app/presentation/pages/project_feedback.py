@@ -89,7 +89,7 @@ def _client_feedback_page(token: str, *, message: str = "", submitted: bool = Fa
     if message:
         rows.append(P(message, cls="project-feedback-alert"))
     return (
-        *SEO(title=f"Project Feedback | {getattr(profile, 'site_name', settings.app_name)}", description="Share private project feedback."),
+        *SEO(robots="noindex, nofollow", title=f"Project Feedback | {getattr(profile, 'site_name', settings.app_name)}", description="Share private project feedback."),
         Link(rel="stylesheet", href="/assets/css/doc-portal.css?v=20261014-feedback"),
         Div(
             Div(Span(getattr(profile, "site_name", settings.owner_name), cls="project-feedback-brand"), cls="project-feedback-brandbar"),
@@ -173,7 +173,7 @@ def project_feedback_admin_page(*, message: str = "", tone: str = "info"):
                 *[Div(
                     Div(H3(deal.project_title, cls="admin-subsection-title mb-1"), P(deal.client_name, cls="admin-module-copy mb-0")),
                     Form(
-                        Input(type="hidden", name="deal_id", value=deal.deal_id),
+                        Input(input_type="hidden", name="deal_id", value=deal.deal_id),
                         Button(Icon("link-45deg", cls="me-1"), "Create / show link", type="submit", cls="btn admin-module-btn"),
                         action="/feedback/link", method="post",
                         hx_post="/feedback/link", hx_target=f"#feedback-link-{deal.deal_id}", hx_swap="innerHTML",

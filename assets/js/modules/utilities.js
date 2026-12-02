@@ -91,13 +91,20 @@ function initImagePreview() {
 
 function initUnsavedGuard() {
   let isDirty = false;
+  const isTrackedFormEvent = (e) => {
+    const form = e.target.closest("form");
+    return form && !form.matches(".admin-login-form, .admin-search-form, [data-unsaved-guard='false']");
+  };
 
   document.addEventListener("input", (e) => {
-    if (e.target.closest("form")) isDirty = true;
+    if (isTrackedFormEvent(e)) isDirty = true;
   });
   document.addEventListener("change", (e) => {
-    if (e.target.closest("form")) isDirty = true;
+    if (isTrackedFormEvent(e)) isDirty = true;
   });
+  document.addEventListener("submit", (e) => {
+    if (isTrackedFormEvent(e)) isDirty = false;
+  }, true);
   document.addEventListener("htmx:afterRequest", (e) => {
     if (e.detail.successful) isDirty = false;
   });

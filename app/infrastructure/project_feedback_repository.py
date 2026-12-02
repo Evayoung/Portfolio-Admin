@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import secrets
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
@@ -101,6 +102,10 @@ def submit_project_feedback(*, token: str, reviewer_name: str, reviewer_email: s
         return False, "Choose a rating from 1 to 5."
     if not clean_comments:
         return False, "Please add a short comment about your experience."
+    if not clean_name:
+        return False, "Enter your name to submit feedback."
+    if not re.fullmatch(r"[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+", clean_email):
+        return False, "Enter a valid email address to submit feedback."
     try:
         rows = _request(
             "PATCH", "client_project_feedback",

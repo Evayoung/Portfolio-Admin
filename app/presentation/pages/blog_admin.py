@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import urlencode
 
-from fasthtml.common import A, Div, Form, H2, H3, Img, Input, Label, Option, P, Select, Span, Strong
+from fasthtml.common import A, Div, Fieldset, Form, H2, H3, Iframe, Img, Input, Label, NotStr, Option, P, Select, Span, Strong
 from faststrap import Badge, Button, Card, Col, EmptyState, Fx, Icon, Modal, Progress, Row, SEO, Spinner, StatusBadge
 
 from app.config import settings
@@ -13,18 +13,20 @@ from app.infrastructure.blog_repository import (
     get_blog_workspace_summary,
     list_blog_categories,
     list_blog_posts,
+    sanitize_blog_html,
 )
 from app.infrastructure.supabase_client import service_role_is_configured
 from app.presentation.page_helpers import SectionWrap, action_group, action_link, floating_field, loading_action_button, search_filter_bar, status_alert, summary_card, textarea_field
 from app.presentation.media_picker import media_picker_field
-from app.presentation.shell import page_frame
+from app.presentation.shell import brand_profile, page_frame, public_site_url
 
 
-def blog_save_status_fragment(title: str, message: str, tone: str = "info", slug: str = "") -> Div:
+def blog_save_status_fragment(title: str, message: str, tone: str = "info", slug: str = "", published: bool = False) -> Div:
     return Div(
         status_alert(title, message, tone),
         action_group(
             action_link("Open Saved Post", f"/blog/edit?slug={slug}", variant="secondary"),
+            A("View Public Article", href=f"{public_site_url(brand_profile()).rstrip('/')}/blog/{slug}", target="_blank", rel="noreferrer", cls="btn admin-muted-btn") if published else "",
             action_link("Create Another", "/blog/edit?new=1", variant="secondary"),
             action_link("Open Media Library", "/media?kind=image", variant="secondary"),
         )
@@ -62,6 +64,9 @@ def _quick_preview_modal(post) -> Modal:
                     src=post.image or "/assets/images/hero-bg.jpg",
                     alt=post.title,
                     cls="admin-hero-preview-img rounded-top",
+                    width=1200,
+                    height=630,
+                    loading="lazy",
                 ),
                 cls="position-relative mb-4",
             ),
@@ -202,13 +207,16 @@ def _blog_category_create_modal() -> Modal:
 
 
 def _editor_form(selected, *, category: str = "all", search: str = "") -> Form:
+    writable = service_role_is_configured()
     category_options = list(list_blog_categories()[1:]) or [
         ("engineering", "Engineering"),
         ("case-study", "Case Study"),
         ("ai-systems", "AI Systems"),
     ]
     selected_category = selected.category if selected else (category_options[0][0] if category_options else "")
+    body_html = sanitize_blog_html(selected.content_html if selected else "<p>Start writing your article here.</p>")
     return Form(
+        Fieldset(
         Input(type="hidden", name="original_slug", value=selected.slug if selected else ""),
         Input(type="hidden", name="current_category", value=category),
         Input(type="hidden", name="current_search", value=search),
@@ -252,7 +260,35 @@ def _editor_form(selected, *, category: str = "all", search: str = "") -> Form:
             cls="admin-detail-block mt-3",
         ),
         textarea_field("Summary", "summary", selected.summary if selected else "", rows=3, required=True, placeholder="Short excerpt for listings and previews"),
-        textarea_field("HTML Content", "content_html", selected.content_html if selected else "", rows=12, required=True, placeholder="<p>Article body...</p>"),
+        Div(
+            Label("Article Body", cls="admin-form-label"),
+            P("Write and format the article here. Use the toolbar for headings, emphasis, lists, and links; scripts and unsafe formatting are removed when saved.", cls="admin-module-copy small mb-2"),
+            Div(
+                Button("B", type="button", cls="btn admin-muted-btn btn-sm", aria_label="Bold", data_blog_format="bold", disabled=not writable),
+                Button("Italic", type="button", cls="btn admin-muted-btn btn-sm", data_blog_format="italic", disabled=not writable),
+                Button("Heading", type="button", cls="btn admin-muted-btn btn-sm", data_blog_format="formatBlock", data_blog_format_value="h2", disabled=not writable),
+                Button("Bullets", type="button", cls="btn admin-muted-btn btn-sm", data_blog_format="insertUnorderedList", disabled=not writable),
+                Button("Numbered", type="button", cls="btn admin-muted-btn btn-sm", data_blog_format="insertOrderedList", disabled=not writable),
+                Button("Link", type="button", cls="btn admin-muted-btn btn-sm", data_blog_format="createLink", disabled=not writable),
+                cls="d-flex flex-wrap gap-2 mb-2",
+                role="toolbar",
+                aria_label="Article formatting",
+            ),
+            Div(
+                NotStr(body_html),
+                id="blog-content-editor",
+                contenteditable="true" if writable else "false",
+                role="textbox",
+                aria_label="Article body",
+                aria_multiline="true",
+                aria_readonly=str(not writable).lower(),
+                cls="form-control admin-blog-content-editor",
+                style="min-height:18rem;overflow:auto;",
+                data_blog_content_editor="true",
+            ),
+            Input(type="hidden", name="content_html", value=body_html, id="blog-content-html"),
+            cls="admin-form-group mt-3",
+        ),
         Div(
             Label(
                 Input(type="checkbox", name="published", checked=(selected.published != "Draft" if selected else True), cls="form-check-input admin-check-input"),
@@ -261,12 +297,16 @@ def _editor_form(selected, *, category: str = "all", search: str = "") -> Form:
             ),
             cls="admin-check-grid mt-3",
         ),
+        disabled=not writable,
+        cls="admin-blog-editor-fields border-0 p-0 m-0",
+        ),
         Div(
-            loading_action_button("Save Post", endpoint="/blog/save", target="#blog-save-result"),
-            Span(
-                "Live sync enabled" if service_role_is_configured() else "Add the service-role key to enable saving",
-                cls="admin-save-note",
+            Button(
+                Icon("eye", cls="me-1"), "Preview Draft", type="button", cls="btn admin-muted-btn",
+                data_bs_toggle="modal", data_bs_target="#blog-draft-preview-modal", data_blog_preview_trigger="true",
             ),
+            loading_action_button("Save Post", endpoint="/blog/save", target="#blog-save-result", disabled=not writable),
+            Span("Live sync enabled" if writable else "Preview only · Add the service-role key to enable saving", cls="admin-save-note"),
             cls="admin-form-actions mt-4",
         ),
         Div(id="blog-save-result", cls="mt-3"),
@@ -276,11 +316,31 @@ def _editor_form(selected, *, category: str = "all", search: str = "") -> Form:
         hx_target="#blog-save-result",
         hx_swap="innerHTML",
         cls="admin-blog-form",
+        data_blog_editor_form="true",
+        **{"data-write-enabled": str(writable).lower()},
+    )
+
+
+def _blog_draft_preview_modal() -> Modal:
+    return Modal(
+        Iframe(
+            "",
+            id="blog-draft-preview-frame",
+            title="Draft article preview",
+            sandbox="",
+            cls="w-100 border-0 rounded-3 bg-white",
+            style="min-height:65vh;",
+        ),
+        modal_id="blog-draft-preview-modal",
+        title="Draft Preview",
+        size="xl",
+        scrollable=True,
+        centered=True,
     )
 
 
 def blog_workspace_page(*, category: str = "all", search: str = "", slug: str = "") -> tuple:
-    posts = list_blog_posts(category=category, search=search)
+    posts, source, source_error = list_blog_posts(category=category, search=search, include_source=True)
     summary = get_blog_workspace_summary()
     selected = next((item for item in posts if item.slug == slug), None)
     if selected is None and posts:
@@ -353,9 +413,11 @@ def blog_workspace_page(*, category: str = "all", search: str = "", slug: str = 
         Div(
             Div(
                 H2("Articles", cls="admin-subsection-title mb-0"),
-                Span(f"{len(posts)} shown", cls="admin-workspace-item-count"),
+                Span(f"{len(posts)} shown · {source.replace('_', ' ')}", cls="admin-workspace-item-count"),
                 cls="d-flex justify-content-between align-items-center gap-2 mb-2",
             ),
+            status_alert("Local portfolio seed data", "These articles are local examples; saving is disabled until Supabase write access is configured.", "warning") if source == "local" else "",
+            status_alert("Live data unavailable; showing local examples", f"The Supabase article list could not be loaded. {source_error}", "danger") if source == "local_fallback" else "",
             Div(*post_rows, cls="admin-workspace-list") if post_rows else EmptyState(
                 icon="journal-richtext",
                 title="No articles match this view",
@@ -411,7 +473,7 @@ def blog_workspace_page(*, category: str = "all", search: str = "", slug: str = 
         cls="g-4 align-items-start",
     )
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | Blog",
             description="Blog workspace for managing editorial content and publishing state.",
             url=f"{settings.base_url}/blog",
@@ -421,7 +483,7 @@ def blog_workspace_page(*, category: str = "all", search: str = "", slug: str = 
                 Div(
                     Div(
                         H2("Editorial workspace", cls="admin-section-title mb-1"),
-                        P(f"{summary.total} articles · {summary.published} published · {summary.categories} categories", cls="admin-module-copy mb-0"),
+                        P(f"{summary.total} articles · {summary.published} published · {summary.categories} categories · Source: {source.replace('_', ' ')}", cls="admin-module-copy mb-0"),
                     ),
                     A(Icon("plus-lg", cls="me-1"), "Write Article", href="/blog/edit?new=1", cls="btn admin-module-btn"),
                     cls="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-3",
@@ -469,7 +531,7 @@ def blog_edit_page(*, slug: str = "", category: str = "all", search: str = "", n
             cls="admin-surface-card h-100",
         )
         return (
-            *SEO(title=f"{settings.app_name} | Article Not Found", url=f"{settings.base_url}/blog/edit"),
+            *SEO(robots="noindex, nofollow", title=f"{settings.app_name} | Article Not Found", url=f"{settings.base_url}/blog/edit"),
             *page_frame(back_link, editor_card, current="/blog", title="Article Not Found"),
         )
 
@@ -483,6 +545,9 @@ def blog_edit_page(*, slug: str = "", category: str = "all", search: str = "", n
                         src=selected.image or "/assets/images/hero-bg.jpg",
                         alt=selected.title,
                         cls="admin-hero-preview-img rounded-top",
+                        width=1200,
+                        height=630,
+                        loading="lazy",
                     ),
                     cls="position-relative mb-3",
                 ),
@@ -551,15 +616,17 @@ def blog_edit_page(*, slug: str = "", category: str = "all", search: str = "", n
         Div(
             H3("Article Editor", cls="admin-subsection-title"),
             P("Update title, slug, summary, HTML content, tags, read-time, and publishing state.", cls="admin-module-copy mb-4"),
+            A("Preview Public Page", href=f"{public_site_url(brand_profile()).rstrip('/')}/blog/{selected.slug}", target="_blank", rel="noreferrer", cls="btn admin-muted-btn mb-3") if selected and selected.published != "Draft" else "",
             _editor_form(selected, category=category, search=search),
             _blog_category_create_modal(),
+            _blog_draft_preview_modal(),
             cls="admin-panel-stack",
         ),
         cls=[Fx.base, Fx.fade_in, "admin-surface-card h-100"],
     )
 
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | {page_heading}",
             description="Edit article details and publishing status.",
             url=f"{settings.base_url}/blog/edit",

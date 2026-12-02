@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import json
 from datetime import date, datetime
 
 from fasthtml.common import (
@@ -10,7 +11,7 @@ from fasthtml.common import (
     Table, Tbody, Td, Textarea, Tfoot, Th, Thead, Tr,
 )
 from faststrap import Col, Icon, Markdown, Modal, Row, SEO
-from faststrap.components.feedback.modern_toast import ModernToastStack
+from faststrap.components.feedback.modern_toast import ModernToastStack, ToastPlacement
 
 from app.config import settings
 from app.domain.deal_content import parse_document_sections
@@ -1265,7 +1266,7 @@ def document_portal_page(*, token: str, message: str = "", tone: str = "info") -
     # ── 404 state ────────────────────────────────────────────────────────────
     if not deal or not document:
         return (
-            *SEO(
+            *SEO(robots="noindex, nofollow",
                 title="Document Not Found",
                 description="The requested client document could not be found.",
                 url=f"{settings.base_url}/documents/{token}",
@@ -1317,15 +1318,21 @@ def document_portal_page(*, token: str, message: str = "", tone: str = "info") -
     account_modal = _payment_account_modal(account) if (document.kind == "invoice" and account) else ""
 
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{document.title} — {_doc_type_label(document.kind)}",
             description=deal.summary,
             url=f"{settings.base_url}/documents/{token}",
         ),
         _doc_stylesheet_link(),
-        ModernToastStack(position="top-end", gap=2, id="toast-container"),
+        ModernToastStack(placement=ToastPlacement(position="top-right"), gap=2, id="toast-container"),
+        Script(f"fetch('/documents/' + {json.dumps(token)} + '/view', {{method:'POST', keepalive:true}}).catch(() => {{}});"),
         Div(
             _brand_bar(profile, document.kind),
+            Div(
+                Strong("Demo document"),
+                P("This preview uses sample client data. It is not an active offer or invoice.", cls="mb-0"),
+                cls="doc-demo-banner",
+            ) if deal.source == "local" else "",
             Div(
                 # Hero
                 Div(

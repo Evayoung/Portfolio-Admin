@@ -7,7 +7,7 @@ import secrets
 from fasthtml.common import A, Div, H2, H3, Input, P, Span, Textarea
 from faststrap import Alert, Button, Card, Col, FilterBar, FloatingLabel, FormGroup, Fx, MetricCard, ToggleGroup
 
-from faststrap.components.feedback.modern_toast import ModernToast
+from faststrap.components.feedback.modern_toast import ModernToast, ToastPlacement
 from faststrap.presets import LoadingButton
 
 
@@ -355,9 +355,9 @@ def toast_fragment(title: str, message: str, variant: str = "success") -> Modern
     return ModernToast(
         title,
         message=message,
-        variant=variant,
-        style="glass",
-        position="top-end",
+        intent=variant,
+        visual_style="glass",
+        placement=ToastPlacement(position="top-right"),
         duration=5000,
         hx_swap_oob="afterbegin:#toast-container",
     )

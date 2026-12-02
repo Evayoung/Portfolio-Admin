@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from urllib.parse import urlencode
 
-from fasthtml.common import A, Button, Div, Form, H2, H3, Img, Input, Label, Option, P, Select, Span, Strong
-from faststrap import Badge, Card, Col, EmptyState, Fx, Icon, Modal, Progress, Row, SEO, Spinner, StatusBadge
+from fasthtml.common import A, Button, Div, Fieldset, Form, H2, H3, Img, Input, Label, Option, P, Select, Span, Strong
+from faststrap import Badge, Card, Col, EmptyState, FormSection, Fx, Icon, Modal, Progress, Row, SEO, Spinner, StatusBadge
 
 from app.config import settings
 from app.infrastructure.project_repository import (
@@ -17,14 +17,15 @@ from app.infrastructure.project_repository import (
 from app.infrastructure.supabase_client import service_role_is_configured
 from app.presentation.page_helpers import SectionWrap, action_group, action_link, floating_field, loading_action_button, search_filter_bar, status_alert, summary_card, textarea_field
 from app.presentation.media_picker import media_picker_field
-from app.presentation.shell import page_frame
+from app.presentation.shell import brand_profile, page_frame, public_site_url
 
 
-def project_save_status_fragment(title: str, message: str, tone: str = "info", slug: str = "") -> Div:
+def project_save_status_fragment(title: str, message: str, tone: str = "info", slug: str = "", *, published: bool = False) -> Div:
     return Div(
         status_alert(title, message, tone),
         action_group(
             action_link("Open Saved Project", f"/projects/edit?slug={slug}", variant="secondary"),
+            A("View Public Project", href=f"{public_site_url(brand_profile()).rstrip('/')}/project/{slug}", target="_blank", rel="noreferrer", cls="btn admin-muted-btn") if slug and published else "",
             action_link("Create Another", "/projects/edit?new=1", variant="secondary"),
             action_link("Open Media Library", "/media", variant="secondary"),
         )
@@ -113,6 +114,9 @@ def _quick_preview_modal(project) -> Modal:
                     src=project.image or "/assets/images/hero-bg.jpg",
                     alt=project.title,
                     cls="admin-hero-preview-img rounded-top",
+                    width=1200,
+                    height=750,
+                    loading="lazy",
                 ),
                 cls="position-relative mb-4",
             ),
@@ -204,85 +208,110 @@ def _filter_toggle_buttons(category: str, featured_only: bool, search: str) -> D
 
 
 def _editor_form(selected, *, category: str, featured_only: bool, search: str) -> Form:
+    writable = service_role_is_configured()
     category_options = list_project_categories()[1:]
     selected_category = selected.category if selected else ""
     return Form(
+        Fieldset(
         Input(type="hidden", name="original_slug", value=selected.slug if selected else ""),
         Input(type="hidden", name="current_category", value=category),
         Input(type="hidden", name="current_featured", value="1" if featured_only else "0"),
         Input(type="hidden", name="current_search", value=search),
-        Row(
-            Col(floating_field("Title", "title", selected.title if selected else "", placeholder="Project title", required=True), span=12, md=8),
-            Col(floating_field("Slug", "slug", selected.slug if selected else "", placeholder="project-slug", required=True), span=12, md=4, cls="mt-3 mt-md-0"),
-            cls="g-3",
-        ),
-        Div(
-            Label("Category", cls="admin-form-label"),
-            Select(
-                Option("Choose category", value=""),
-                *[
-                    Option(label, value=value, selected=value == selected_category)
-                    for value, label in category_options
-                ],
-                name="category",
-                cls="form-select admin-form-control",
-                id="project-category-select",
+        FormSection(
+            Row(
+                Col(floating_field("Title", "title", selected.title if selected else "", placeholder="Project title", required=True), span=12, md=8),
+                Col(floating_field("Slug", "slug", selected.slug if selected else "", placeholder="project-slug", required=True), span=12, md=4, cls="mt-3 mt-md-0"),
+                cls="g-3",
             ),
             Div(
-                Button("+ New Category", type="button", cls="btn admin-muted-btn btn-sm",
-                       data_bs_toggle="modal", data_bs_target="#category-create-modal"),
-                cls="mt-2",
-            ),
-            cls="admin-form-group mt-3",
-        ),
-        media_picker_field("Project image", "image_url", selected.image if selected else ""),
-        textarea_field("Summary", "summary", selected.summary if selected else "", rows=3, required=True, placeholder="Short public-facing project summary"),
-        textarea_field("Narrative", "narrative", selected.narrative if selected else "", rows=6, required=True, placeholder="Longer case-study narrative"),
-        floating_field("Tech Stack", "tech_stack", ", ".join(selected.tech) if selected else "", placeholder="Python, FastAPI, PostgreSQL"),
-        Row(
-            Col(floating_field("Complexity", "complexity", str(selected.complexity) if selected else "0", input_type="number", placeholder="0-100"), span=12, md=6),
-            Col(floating_field("Satisfaction", "satisfaction", str(selected.satisfaction) if selected else "0", input_type="number", placeholder="0-100"), span=12, md=6, cls="mt-3 mt-md-0"),
-            cls="g-3 mt-1",
-        ),
-        Div(
-            Div(
-                A("Open Media Library", href="/media?kind=image", target="_blank", cls="btn admin-muted-btn"),
-                Input(
-                    type="file",
-                    id="project-image-file-input",
-                    name="image_file",
-                    accept="image/*",
-                    hx_post="/projects/upload-image",
-                    hx_encoding="multipart/form-data",
-                    hx_target="#project-image-upload-result",
-                    hx_swap="innerHTML",
-                    cls="form-control admin-form-control d-inline-block w-auto",
+                Label("Category", cls="admin-form-label"),
+                Select(
+                    Option("Choose category", value=""),
+                    *[
+                        Option(label, value=value, selected=value == selected_category)
+                        for value, label in category_options
+                    ],
+                    name="category",
+                    cls="form-select admin-form-control",
+                    id="project-category-select",
                 ),
-                cls="d-flex flex-wrap align-items-center gap-2",
+                Div(
+                    Button("+ New Category", type="button", cls="btn admin-muted-btn btn-sm",
+                           data_bs_toggle="modal", data_bs_target="#category-create-modal"),
+                    cls="mt-2",
+                ),
+                cls="admin-form-group",
             ),
-            Div(id="project-image-upload-result", cls="mt-2"),
-            P("Use the selector to upload directly, or open the media library. The Image URL field will auto-fill.", cls="admin-module-copy mt-2 mb-0"),
-            cls="admin-detail-block mt-3",
+            title="Project details",
+            description="",
+            divider=False,
+            cls="admin-form-section",
+        ),
+        FormSection(
+            media_picker_field("Project image", "image_url", selected.image if selected else ""),
+            textarea_field("Summary", "summary", selected.summary if selected else "", rows=3, required=True, placeholder="Short public-facing project summary"),
+            textarea_field("Narrative", "narrative", selected.narrative if selected else "", rows=6, required=True, placeholder="Longer case-study narrative"),
+            floating_field("Tech Stack", "tech_stack", ", ".join(selected.tech) if selected else "", placeholder="Python, FastAPI, PostgreSQL"),
+            title="Public story and media",
+            description="",
+            divider=False,
+            cls="admin-form-section",
+        ),
+        FormSection(
+            Row(
+                Col(floating_field("Complexity", "complexity", str(selected.complexity) if selected else "0", input_type="number", placeholder="0-100"), span=12, md=6),
+                Col(floating_field("Satisfaction", "satisfaction", str(selected.satisfaction) if selected else "0", input_type="number", placeholder="0-100"), span=12, md=6, cls="mt-3 mt-md-0"),
+                cls="g-3",
+            ),
+            Div(
+                Div(
+                    Input(
+                        type="file",
+                        id="project-image-file-input",
+                        name="image_file",
+                        accept="image/*",
+                        hx_post="/projects/upload-image",
+                        hx_encoding="multipart/form-data",
+                        hx_target="#project-image-upload-result",
+                        hx_swap="innerHTML",
+                        cls="form-control admin-form-control w-100",
+                    ),
+                    cls="d-flex flex-wrap align-items-center gap-2",
+                ),
+                Div(id="project-image-upload-result", cls="mt-2"),
+                P("Upload a new image; the picker above selects an existing one.", cls="admin-module-copy mt-2 mb-0"),
+                cls="admin-detail-block",
+            ),
+            title="Image and project metrics",
+            description="",
+            divider=False,
+            cls="admin-form-section",
+        ),
+        FormSection(
+            Div(
+                Label(
+                    Input(type="checkbox", name="featured", checked=(selected.featured if selected else False), cls="form-check-input admin-check-input"),
+                    Span("Featured on key discovery surfaces", cls="admin-check-label"),
+                    cls="admin-check-row",
+                ),
+                Label(
+                    Input(type="checkbox", name="published", checked=(selected.published if selected else True), cls="form-check-input admin-check-input"),
+                    Span("Published and visible publicly", cls="admin-check-label"),
+                    cls="admin-check-row",
+                ),
+                cls="admin-check-grid",
+            ),
+            title="Visibility",
+            description="",
+            divider=False,
+            cls="admin-form-section",
+        ),
+        disabled=not writable,
+        cls="admin-project-editor-fields border-0 p-0 m-0",
         ),
         Div(
-            Label(
-                Input(type="checkbox", name="featured", checked=(selected.featured if selected else False), cls="form-check-input admin-check-input"),
-                Span("Featured on key discovery surfaces", cls="admin-check-label"),
-                cls="admin-check-row",
-            ),
-            Label(
-                Input(type="checkbox", name="published", checked=(selected.published if selected else True), cls="form-check-input admin-check-input"),
-                Span("Published and visible publicly", cls="admin-check-label"),
-                cls="admin-check-row",
-            ),
-            cls="admin-check-grid mt-3",
-        ),
-        Div(
-            loading_action_button("Save Project", endpoint="/projects/save", target="#project-save-result"),
-            Span(
-                "Live sync enabled" if service_role_is_configured() else "Add the service-role key to enable saving",
-                cls="admin-save-note",
-            ),
+            loading_action_button("Save Project", endpoint="/projects/save", target="#project-save-result", disabled=not writable),
+            Span("Live sync enabled" if writable else "Preview only · Add the service-role key to enable saving", cls="admin-save-note"),
             cls="admin-form-actions mt-4",
         ),
         Div(id="project-save-result", cls="mt-3"),
@@ -292,6 +321,7 @@ def _editor_form(selected, *, category: str, featured_only: bool, search: str) -
         hx_target="#project-save-result",
         hx_swap="innerHTML",
         cls="admin-project-form",
+        **{"data-write-enabled": str(writable).lower()},
     )
 
 
@@ -399,7 +429,7 @@ def _projects_list_panel(projects, selected, *, category: str, featured_only: bo
 
 def projects_page(*, category: str = "all", featured: str = "0", search: str = "", slug: str = "") -> tuple:
     featured_only = featured == "1"
-    projects = list_projects(category=category, featured_only=featured_only, search=search)
+    projects, source, source_error = list_projects(category=category, featured_only=featured_only, search=search, include_source=True)
     summary = get_project_workspace_summary()
     selected = next((item for item in projects if item.slug == slug), None)
     if selected is None and projects:
@@ -484,9 +514,11 @@ def projects_page(*, category: str = "all", featured: str = "0", search: str = "
         Div(
             Div(
                 H2("Portfolio projects", cls="admin-subsection-title mb-0"),
-                Span(f"{len(projects)} shown", cls="admin-workspace-item-count"),
+                Span(f"{len(projects)} shown · {source.replace('_', ' ')}", cls="admin-workspace-item-count"),
                 cls="d-flex justify-content-between align-items-center gap-2 mb-2",
             ),
+            status_alert("Local portfolio seed data", "These records are local examples; saving is disabled until Supabase write access is configured.", "warning") if source == "local" else "",
+            status_alert("Live data unavailable; showing local examples", f"The Supabase project list could not be loaded. {source_error}", "danger") if source == "local_fallback" else "",
             Div(*project_rows, cls="admin-workspace-list") if project_rows else EmptyState(
                 icon="kanban",
                 title="No projects match this view",
@@ -548,7 +580,7 @@ def projects_page(*, category: str = "all", featured: str = "0", search: str = "
     )
 
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | Projects",
             description="Projects workspace for managing portfolio case studies and publishing details.",
             url=f"{settings.base_url}/projects",
@@ -558,7 +590,7 @@ def projects_page(*, category: str = "all", featured: str = "0", search: str = "
                 Div(
                     Div(
                         H2("Portfolio projects", cls="admin-section-title mb-1"),
-                        P(f"{summary.total} records · {summary.featured} featured · {summary.categories} categories", cls="admin-module-copy mb-0"),
+                P(f"{summary.total} records · {summary.featured} featured · {summary.categories} categories · Source: {source.replace('_', ' ')}", cls="admin-module-copy mb-0"),
                     ),
                     A(Icon("plus-lg", cls="me-1"), "New Project", href="/projects/edit?new=1", cls="btn admin-module-btn"),
                     cls="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-3",
@@ -608,7 +640,7 @@ def project_edit_page(*, slug: str = "", category: str = "all", featured: str = 
             cls="admin-surface-card h-100",
         )
         return (
-            *SEO(title=f"{settings.app_name} | Project Not Found", url=f"{settings.base_url}/projects/edit"),
+            *SEO(robots="noindex, nofollow", title=f"{settings.app_name} | Project Not Found", url=f"{settings.base_url}/projects/edit"),
             *page_frame(back_link, editor_panel, current="/projects", title="Project Not Found"),
         )
 
@@ -621,6 +653,9 @@ def project_edit_page(*, slug: str = "", category: str = "all", featured: str = 
                         src=selected.image or "/assets/images/hero-bg.jpg",
                         alt=selected.title,
                         cls="admin-hero-preview-img rounded-top",
+                        width=1200,
+                        height=750,
+                        loading="lazy",
                     ),
                     cls="position-relative mb-3",
                 ),
@@ -676,24 +711,15 @@ def project_edit_page(*, slug: str = "", category: str = "all", featured: str = 
             cls=[Fx.base, Fx.fade_in, "admin-surface-card h-100"],
         )
     else:
-        snapshot_card = Card(
-            Div(
-                H3("New Record Snapshot", cls="admin-section-title mb-2"),
-                P("Fill in the fields on the right to create a new portfolio project.", cls="admin-module-copy"),
-                Div(
-                    StatusBadge("Manual Creation Mode", status="info", show_dot=True, pill=True, cls="admin-badge-sm me-2"),
-                    StatusBadge("Live sync on" if service_role_is_configured() else "Setup needed", status="success" if service_role_is_configured() else "warning", show_dot=True, pill=True, cls="admin-badge-sm"),
-                    cls="mt-3",
-                ),
-            ),
-            cls=[Fx.base, Fx.fade_in, "admin-surface-card h-100 p-3"],
-        )
+        # A blank preview cannot help create a record; keep the mobile workflow
+        # focused on the actual fields and save action.
+        snapshot_card = ""
 
     # Form Panel (Right Column)
     form_panel = Card(
         Div(
             H3("Project Editor", cls="admin-subsection-title"),
-            P("Update title, slug, summary, score signals, tech stack, and publishing state.", cls="admin-module-copy mb-4"),
+            A("Preview Public Project", href=f"{public_site_url(brand_profile()).rstrip('/')}/project/{selected.slug}", target="_blank", rel="noreferrer", cls="btn admin-muted-btn mb-3") if selected and selected.published else "",
             _editor_form(selected, category=category, featured_only=featured_only, search=search),
             _category_create_modal(),
             cls="admin-panel-stack",
@@ -702,7 +728,7 @@ def project_edit_page(*, slug: str = "", category: str = "all", featured: str = 
     )
 
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | {page_heading}",
             description="Edit portfolio project record and publishing details.",
             url=f"{settings.base_url}/projects/edit",
@@ -710,8 +736,8 @@ def project_edit_page(*, slug: str = "", category: str = "all", featured: str = 
         *page_frame(
             back_link,
             Row(
-                Col(snapshot_card, span=12, lg=5),
-                Col(form_panel, span=12, lg=7),
+                Col(snapshot_card, span=12, lg=5) if selected else "",
+                Col(form_panel, span=12, lg=7) if selected else Col(form_panel, span=12),
                 cls="g-4",
             ),
             current="/projects",

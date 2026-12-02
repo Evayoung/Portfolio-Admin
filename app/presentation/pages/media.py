@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlencode
+
 from fasthtml.common import A, Div, Form, H2, H3, Img, Input, Label, P, Span, Strong
 from faststrap import Badge, Button, Card, Col, EmptyState, Fx, Icon, Modal, Row, SEO
 from faststrap.components.feedback.confirm import ConfirmDialog
 
 from app.config import settings
-from app.infrastructure.media_repository import get_media_workspace_summary, list_media_assets
+from app.infrastructure.media_repository import get_media_workspace_summary, list_media_assets, list_media_assets_result
 from app.infrastructure.supabase_client import service_role_is_configured
 from app.presentation.page_helpers import SectionWrap, action_group, action_link, floating_field, live_search_bar, loading_action_button, search_filter_bar, status_alert, summary_card, toggle_pill_group
 from app.presentation.shell import page_frame
@@ -132,7 +134,7 @@ def _asset_card(asset, modals: list) -> Card:
         Div(
             Div(
                 Div(
-                    Img(src=asset.public_url, alt=asset.alt_text or asset.title, cls="admin-media-thumb")
+                    Img(src=asset.public_url, alt=asset.alt_text or asset.title, cls="admin-media-thumb", width=640, height=400, loading="lazy")
                     if is_image and asset.public_url
                     else Div(Icon("file-earmark"), Span(asset.content_type or "File", cls="admin-project-meta"), cls="admin-media-thumb admin-media-file-thumb"),
                     cls="admin-media-preview",
@@ -183,7 +185,7 @@ def _upload_form(*, kind: str, search: str) -> Form:
             Label("Asset File", cls="admin-form-label"),
             Input(type="file", name="asset_file", required=True, cls="form-control admin-form-control", data_preview_target="upload-preview-img"),
             Div(
-                Img(src="", alt="Upload preview", cls="img-fluid mt-2 d-none rounded", id="upload-preview-img", style="max-height:200px;object-fit:contain;"),
+                Img(src="", alt="Upload preview", cls="img-fluid mt-2 d-none rounded", id="upload-preview-img", width=640, height=400, style="max-height:200px;object-fit:contain;"),
                 cls="text-center",
             ),
             P("Uploads go to Supabase Storage and return a reusable public URL for projects, blog posts, and documents.", cls="admin-module-copy mt-2 mb-0"),
@@ -211,7 +213,8 @@ def _upload_form(*, kind: str, search: str) -> Form:
 
 def _media_workspace_inner(*, kind: str, search: str, message: str, tone: str, public_url: str) -> Div:
     """Return just the workspace section content for HTMX partial swaps."""
-    assets = list_media_assets(kind=kind, search=search)
+    listing = list_media_assets_result(kind=kind, search=search)
+    assets = listing.assets
     summary = get_media_workspace_summary()
 
     kind_links = Div(
@@ -242,18 +245,28 @@ def _media_workspace_inner(*, kind: str, search: str, message: str, tone: str, p
             ),
             kind_links,
             search_form,
+            status_alert(
+                "Media library unavailable",
+                "Add Supabase URL and service-role access to list media." if not listing.configured else "The media request failed. Check the connection and retry; the empty state below is suppressed until the list loads.",
+                "warning" if not listing.configured else "danger",
+            ) if not listing.configured or listing.error else "",
+            A(
+                Icon("arrow-clockwise", cls="me-1"),
+                "Retry media list",
+                href="/media?" + urlencode({"kind": kind, "search": search}),
+                cls="btn admin-muted-btn btn-sm mb-3",
+            ) if listing.configured and listing.error else "",
             Row(
                 *[_asset_card(asset, modals=modals) for asset in assets],
                 cols=1,
                 cols_xl=2,
-                g=3,
-                cls="mt-1",
+                cls="mt-1 g-3",
             )
             if assets
             else EmptyState(
                 icon="images",
-                title="No assets in this view yet",
-                description="Upload your first reusable media file or adjust the filter.",
+                title="No assets in this view yet" if listing.configured and not listing.error else "Media could not be loaded" if listing.configured else "Media is not connected",
+                description="Upload your first reusable media file or adjust the filter." if listing.configured and not listing.error else "Retry after the connection is restored." if listing.configured else "Configure the Supabase service role to list and manage uploaded files.",
                 cls="py-5",
             ),
             *modals,  # Render modals after the grid
@@ -291,7 +304,7 @@ def _media_workspace_inner(*, kind: str, search: str, message: str, tone: str, p
             cls="admin-surface-card mb-4",
         ),
         Row(
-            summary_card("Total Assets", str(summary.total), "Reusable files tracked in Supabase Storage."),
+            summary_card("Total Assets", str(summary.total), f"Source status: {summary.source}."),
             summary_card("Images", str(summary.images), "Visual assets for projects, blog posts, and page surfaces."),
             summary_card("Documents", str(summary.documents), "PDFs, resumes, and other downloadable files."),
             cls="g-4",
@@ -312,7 +325,7 @@ def media_workspace_page(*, kind: str = "all", search: str = "", message: str = 
     summary = get_media_workspace_summary()
 
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | Media",
             description="Reusable media workspace for portfolio assets and uploads.",
             url=f"{settings.base_url}/media",

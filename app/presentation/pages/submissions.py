@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
 from fasthtml.common import A, Button, Div, Form, H2, H3, H4, Input, Label, P, Span, Strong
-from faststrap import Badge, Card, Col, ConfirmDialog, EmptyState, Fx, Icon, Modal, Row, SEO, Spinner, StatusBadge, Timeline, TimelineItem, ToggleGroup
+from faststrap import Badge, Card, Col, ConfirmDialog, EmptyState, Fx, Icon, KeyValueList, Modal, Row, SEO, Spinner, StatusBadge, Timeline, TimelineItem, ToggleGroup
 
 from app.config import settings
 from app.infrastructure.submission_repository import (
     get_submission,
     get_submission_workspace_summary,
     list_submissions,
-    update_submission,
 )
 from app.infrastructure.supabase_client import service_role_is_configured
 from app.presentation.page_helpers import SectionWrap, loading_action_button, search_filter_bar, status_alert, summary_card, textarea_field, toggle_pill_group
@@ -416,7 +417,7 @@ def submissions_workspace_page(*, kind: str = "all", status: str = "all", search
         )
 
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | Submissions Workspace",
             description="Submissions workspace for reviewing contact inquiries and booking requests.",
             url=f"{settings.base_url}/submissions",
@@ -444,11 +445,6 @@ def submission_detail_page(*, entry_id: str = "", kind: str = "all", status: str
     selected = get_submission(entry_id, kind=kind) or (items[0] if items else None)
 
     # Auto Mark-As-Read: remove 'new' status tag when record is opened/viewed
-    if selected and selected.status == "new":
-        next_status = "reviewing" if selected.kind == "booking" else "in_progress"
-        update_submission(entry_id=selected.entry_id, kind=selected.kind, status=next_status, notes=selected.notes)
-        selected = get_submission(selected.entry_id, kind=selected.kind) or selected
-
     summary = get_submission_workspace_summary()
 
     # Pattern 2 — HTMX Back-link with Faststrap Spinner
@@ -468,7 +464,7 @@ def submission_detail_page(*, entry_id: str = "", kind: str = "all", status: str
 
     if not selected:
         return (
-            *SEO(
+            *SEO(robots="noindex, nofollow",
                 title=f"{settings.app_name} | Submission Detail",
                 description="View submission details.",
                 url=f"{settings.base_url}/submissions/detail",
@@ -491,6 +487,17 @@ def submission_detail_page(*, entry_id: str = "", kind: str = "all", status: str
 
     status_tone = _status_tone(selected.status)
     convert_modal_id = f"convert-modal-{selected.entry_id}"
+    raw_table = {"contact": "contact_submissions", "booking": "booking_requests"}.get(selected.kind)
+    raw_record_link = (
+        A(
+            Icon("database", cls="me-1"),
+            "Open raw record details",
+            href=f"/resource/{raw_table}/{quote(selected.entry_id, safe='')}",
+            cls="btn admin-muted-btn btn-sm",
+        )
+        if raw_table
+        else ""
+    )
 
     # Left Column (lg=5) — Sender Snapshot Hero Card (Pattern 7)
     snapshot_card = Card(
@@ -506,10 +513,12 @@ def submission_detail_page(*, entry_id: str = "", kind: str = "all", status: str
             # Contact Information Block
             Div(
                 H4("Sender Contact", cls="admin-subsection-title mb-2"),
-                Div(
-                    Div(Span("Email", cls="admin-field-label"), Strong(selected.email or "Not provided")),
-                    Div(Span("Phone / WhatsApp", cls="admin-field-label"), Strong(selected.phone or "Not provided")),
-                    cls="admin-field-grid admin-detail-block p-3",
+                KeyValueList(
+                    [
+                        ("Email", selected.email or "Not provided"),
+                        ("Phone / WhatsApp", selected.phone or "Not provided"),
+                    ],
+                    cls="admin-key-value-list admin-detail-block p-2",
                 ),
                 cls="mb-4",
             ),
@@ -517,11 +526,13 @@ def submission_detail_page(*, entry_id: str = "", kind: str = "all", status: str
             # Inquiry Details Block
             Div(
                 H4("Inquiry Specs", cls="admin-subsection-title mb-2"),
-                Div(
-                    Div(Span("Subject", cls="admin-field-label"), Strong(selected.subject or "General inquiry")),
-                    Div(Span("Service", cls="admin-field-label"), Strong(selected.service or "Not specified")),
-                    Div(Span("Budget / Timeline", cls="admin-field-label"), Strong(" / ".join(p for p in (selected.budget, selected.timeline) if p) or "Not specified")),
-                    cls="admin-field-grid admin-detail-block p-3",
+                KeyValueList(
+                    [
+                        ("Subject", selected.subject or "General inquiry"),
+                        ("Service", selected.service or "Not specified"),
+                        ("Budget / Timeline", " / ".join(p for p in (selected.budget, selected.timeline) if p) or "Not specified"),
+                    ],
+                    cls="admin-key-value-list admin-detail-block p-2",
                 ),
                 cls="mb-4",
             ),
@@ -529,19 +540,21 @@ def submission_detail_page(*, entry_id: str = "", kind: str = "all", status: str
             # System Sync & Source Block
             Div(
                 H4("Record Metadata", cls="admin-subsection-title mb-2"),
-                Div(
-                    Div(Span("Source", cls="admin-field-label"), Strong(summary.source)),
-                    Div(
-                        Span("Sync Status", cls="admin-field-label"),
-                        StatusBadge(
-                            "Live sync on" if service_role_is_configured() else "Setup needed",
-                            status="success" if service_role_is_configured() else "warning",
-                            show_dot=True,
-                            pill=True,
-                            cls="admin-badge-sm ms-2",
+                KeyValueList(
+                    [
+                        ("Source", summary.source),
+                        (
+                            "Sync Status",
+                            StatusBadge(
+                                "Live sync on" if service_role_is_configured() else "Setup needed",
+                                status="success" if service_role_is_configured() else "warning",
+                                show_dot=True,
+                                pill=True,
+                                cls="admin-badge-sm",
+                            ),
                         ),
-                    ),
-                    cls="admin-field-grid admin-detail-block p-3",
+                    ],
+                    cls="admin-key-value-list admin-detail-block p-2",
                 ),
             ),
         ),
@@ -553,6 +566,11 @@ def submission_detail_page(*, entry_id: str = "", kind: str = "all", status: str
         Div(
             H3("Inquiry Message", cls="admin-subsection-title mb-3"),
             Div(selected.message, cls="admin-message-block admin-detail-block p-3 mb-4"),
+            Div(
+                P("For field-level inspection of the stored row:", cls="admin-module-copy mb-2"),
+                raw_record_link,
+                cls="admin-detail-block p-3 mb-4",
+            ) if raw_record_link else "",
 
             # Deal Conversion Callout
             Div(
@@ -618,7 +636,7 @@ def submission_detail_page(*, entry_id: str = "", kind: str = "all", status: str
     )
 
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | Submission: {selected.name or 'Inquiry'}",
             description=f"Detail view for submission from {selected.name or 'inquiry'}.",
             url=f"{settings.base_url}/submissions/detail",

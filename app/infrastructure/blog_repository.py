@@ -121,17 +121,25 @@ def _load_supabase_posts() -> tuple[AdminBlogPost, ...]:
     return tuple(_post_from_supabase(row) for row in rows)
 
 
-def _load_posts() -> tuple[AdminBlogPost, ...]:
+def _load_posts(*, include_source: bool = False):
     if service_role_is_configured():
         try:
-            return _load_supabase_posts()
-        except (HTTPError, URLError, TimeoutError, ValueError, KeyError):
-            pass
-    return _load_local_posts()
+            items = _load_supabase_posts()
+            if not items:
+                items = _load_local_posts()
+                source = "local_fallback"
+                error = "Supabase returned no blog rows; showing local seed examples." if service_role_is_configured() else ""
+                return (items, source, error) if include_source else items
+            return (items, "supabase", "") if include_source else items
+        except Exception as exc:
+            items = _load_local_posts()
+            return (items, "local_fallback", str(exc)) if include_source else items
+    items = _load_local_posts()
+    return (items, "local", "") if include_source else items
 
 
-def list_blog_posts(*, category: str = "all", search: str = "") -> tuple[AdminBlogPost, ...]:
-    items = _load_posts()
+def list_blog_posts(*, category: str = "all", search: str = "", include_source: bool = False):
+    items, source, error = _load_posts(include_source=True)
     if category != "all":
         items = tuple(item for item in items if item.category == category)
     if search.strip():
@@ -144,7 +152,7 @@ def list_blog_posts(*, category: str = "all", search: str = "") -> tuple[AdminBl
             or query in item.slug.lower()
             or any(query in tag.lower() for tag in item.tags)
         )
-    return items
+    return (items, source, error) if include_source else items
 
 
 def get_blog_post(slug: str) -> AdminBlogPost | None:
@@ -168,15 +176,27 @@ def list_blog_categories() -> tuple[tuple[str, str], ...]:
 
 
 def get_blog_workspace_summary() -> BlogWorkspaceSummary:
-    items = _load_posts()
+    items, source, error = _load_posts(include_source=True)
     categories = {item.category for item in items}
-    source = items[0].source.title() if items else "Local"
     published = sum(1 for item in items if item.published and item.published != "Draft")
-    return BlogWorkspaceSummary(total=len(items), categories=len(categories), published=published, source=source)
+    return BlogWorkspaceSummary(total=len(items), categories=len(categories), published=published, source=source, source_error=error)
 
 
 def _parse_tags(raw: str) -> tuple[str, ...]:
     return tuple(part.strip() for part in raw.split(",") if part.strip())
+
+
+def sanitize_blog_html(raw: str) -> str:
+    """Keep article formatting while stripping executable HTML and unsafe URLs."""
+    import bleach
+
+    return bleach.clean(
+        raw,
+        tags={"p", "br", "h2", "h3", "h4", "ul", "ol", "li", "blockquote", "strong", "em", "b", "i", "a", "img", "code", "pre", "hr"},
+        attributes={"a": ["href", "title"], "img": ["src", "alt", "title"]},
+        protocols={"http", "https", "mailto"},
+        strip=True,
+    )
 
 
 def save_blog_post(
@@ -225,7 +245,7 @@ def save_blog_post(
         "title": title.strip(),
         "category": category.strip(),
         "summary": summary.strip(),
-        "content_html": content_html.strip(),
+        "content_html": sanitize_blog_html(content_html.strip()),
         "image_url": image_url.strip(),
         "read_minutes": minutes_value,
         "published": published,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fasthtml.common import A, Button, Div, Form, H2, H3, H4, Input, Li, P, Span, Strong, Textarea, Ul
-from faststrap import Badge, Card, Col, EmptyState, Fx, Icon, Modal, Progress, Row, SEO, Spinner, StatusBadge
+from faststrap import Badge, Card, Col, EmptyState, FormSection, Fx, Icon, Modal, Progress, Row, SEO, Spinner, StatusBadge
 
 from app.config import settings
 from app.infrastructure.cv_repository import (
@@ -12,10 +12,12 @@ from app.infrastructure.cv_repository import (
     list_certifications,
     list_competencies,
     list_core_skills,
+    list_core_skills_result,
     list_education,
     list_languages,
     list_tool_categories,
     list_work_history,
+    list_work_history_result,
 )
 from app.infrastructure.supabase_client import service_role_is_configured
 from app.presentation.page_helpers import SectionWrap, floating_field, loading_action_button, status_alert, summary_card, textarea_field
@@ -455,12 +457,14 @@ def _tool_category_preview(cat) -> Div:
 def cv_preview_page() -> tuple:
     meta = get_cv_meta()
     summary = get_cv_workspace_summary()
-    work_history = list_work_history()
+    work_result = list_work_history_result()
+    skills_result = list_core_skills_result()
+    work_history = work_result.items
     education = list_education()
     certifications = list_certifications()
     tool_categories = list_tool_categories()
     languages = list_languages()
-    core_skills = list_core_skills()
+    core_skills = skills_result.items
     competencies = list_competencies()
 
     # ── Action bar ──
@@ -494,21 +498,26 @@ def cv_preview_page() -> tuple:
     # ── CV Preview Card — mirrors public portfolio layout ──
     preview_card = Card(
         Div(
-            # Header band
+            # CV-style profile header
             Div(
-                H2(meta.name, cls="admin-section-title mb-1"),
-                P(meta.role, cls="admin-module-copy text-muted mb-3"),
+                Div(Icon("person-badge", cls="cv-preview-avatar-icon"), cls="cv-preview-avatar"),
                 Div(
-                    Span(Icon("geo-alt", cls="me-1"), meta.location, cls="cv-contact-chip"),
-                    Span(Icon("telephone", cls="me-1"), meta.phone, cls="cv-contact-chip"),
-                    Span(Icon("envelope", cls="me-1"), meta.email, cls="cv-contact-chip"),
-                    A(Span(Icon("github", cls="me-1"), "GitHub", cls="cv-contact-chip"),
-                      href=meta.github, target="_blank", cls="cv-contact-link"),
-                    A(Span(Icon("linkedin", cls="me-1"), "LinkedIn", cls="cv-contact-chip"),
-                      href=meta.linkedin, target="_blank", cls="cv-contact-link"),
+                    Span("CURRICULUM VITAE", cls="cv-preview-kicker"),
+                    H2(meta.name, cls="cv-preview-name"),
+                    P(meta.role, cls="cv-preview-role"),
+                ),
+                cls="cv-preview-identity",
+            ),
+            Div(
+                Div(
+                    Span(Icon("geo-alt"), Span(meta.location), cls="cv-contact-chip") if meta.location else "",
+                    A(Icon("telephone"), Span(meta.phone), href=f"tel:{meta.phone}", cls="cv-contact-chip") if meta.phone else "",
+                    A(Icon("envelope"), Span(meta.email), href=f"mailto:{meta.email}", cls="cv-contact-chip") if meta.email else "",
+                    A(Icon("github"), Span("GitHub"), href=meta.github, target="_blank", rel="noreferrer", cls="cv-contact-chip") if meta.github else "",
+                    A(Icon("linkedin"), Span("LinkedIn"), href=meta.linkedin, target="_blank", rel="noreferrer", cls="cv-contact-chip") if meta.linkedin else "",
                     cls="cv-contact-grid mt-2 mb-0",
                 ),
-                cls="admin-detail-block p-4 mb-4",
+                cls="cv-preview-header mb-4",
             ),
             # Body: main column + sidebar
             Row(
@@ -518,22 +527,22 @@ def cv_preview_page() -> tuple:
                     Div(
                         H3("Professional Summary", cls="admin-subsection-title mb-2"),
                         P(meta.summary, cls="admin-module-copy"),
-                        cls="admin-detail-block p-3 mb-4",
+                        cls="cv-preview-summary mb-4",
                     ),
                     # Work History
                     Div(
-                        H3("Experience", cls="admin-subsection-title mb-3"),
+                        H3("Experience", cls="cv-preview-section-title mb-3"),
                         Div(
                             *[_work_item_preview(item) for item in work_history],
                             cls="cv-timeline",
                         ),
-                        cls="mb-4",
-                    ),
+                        cls="cv-preview-section mb-4",
+                    ) if work_history else "",
                     # Education + Certs row
                     Row(
                         Col(
                             Div(
-                                H3("Education", cls="admin-subsection-title mb-3"),
+                                H3("Education", cls="cv-preview-section-title mb-3"),
                                 Div(
                                     *[
                                         Div(
@@ -551,10 +560,13 @@ def cv_preview_page() -> tuple:
                                     ],
                                     cls="cv-timeline",
                                 ),
-                                cls="mb-4",
-                            ),
+                                cls="cv-preview-section mb-4",
+                            ) if education else "",
+                            span=12, md=6,
+                        ),
+                        Col(
                             Div(
-                                H3("Certifications", cls="admin-subsection-title mb-3"),
+                                H3("Certifications", cls="cv-preview-section-title mb-3"),
                                 Div(
                                     *[
                                         Div(
@@ -569,21 +581,19 @@ def cv_preview_page() -> tuple:
                                     ],
                                     cls="cv-cert-list",
                                 ),
-                            ),
-                            span=12, lg=7,
-                        ),
-                        Col(
-                            Div(
-                                H3("Tools & Technologies", cls="admin-subsection-title mb-3"),
-                                Div(
-                                    *[_tool_category_preview(cat) for cat in tool_categories],
-                                    cls="cv-tools-grid",
-                                ),
-                            ),
-                            span=12, lg=5,
+                            ) if certifications else "",
+                            span=12, md=6,
                         ),
                         cls="g-4",
                     ),
+                    Div(
+                        H3("Tools & Technologies", cls="cv-preview-section-title mb-3"),
+                        Div(
+                            *[_tool_category_preview(cat) for cat in tool_categories],
+                            cls="cv-tools-grid",
+                        ),
+                        cls="cv-preview-section mt-3",
+                    ) if tool_categories else "",
                     span=12, lg=8,
                 ),
                 # Right sidebar (lg=4)
@@ -596,8 +606,8 @@ def cv_preview_page() -> tuple:
                                 *[Li(skill, cls="cv-skill-item") for skill in core_skills],
                                 cls="cv-skill-list",
                             ),
-                            cls="cv-sidebar-card mb-4",
-                        ),
+                            cls="cv-sidebar-card mb-4 cv-preview-sidebar-card",
+                        ) if core_skills else "",
                         # Competencies
                         Card(
                             H3("Competencies", cls="cv-sidebar-title"),
@@ -605,8 +615,8 @@ def cv_preview_page() -> tuple:
                                 *[Badge(c, variant="secondary", cls="me-1 mb-1") for c in competencies],
                                 cls="d-flex flex-wrap gap-1",
                             ),
-                            cls="cv-sidebar-card mb-4",
-                        ),
+                            cls="cv-sidebar-card mb-4 cv-preview-sidebar-card",
+                        ) if competencies else "",
                         # Languages with Progress bars
                         Card(
                             H3("Languages", cls="cv-sidebar-title"),
@@ -622,36 +632,29 @@ def cv_preview_page() -> tuple:
                                 )
                                 for lang, level, pct in languages
                             ],
-                            cls="cv-sidebar-card",
-                        ),
+                            cls="cv-sidebar-card cv-preview-sidebar-card",
+                        ) if languages else "",
                         cls="cv-sidebar",
                     ),
                     span=12, lg=4,
                 ),
                 cls="g-4",
             ),
-            cls="admin-panel-stack",
+            cls="admin-panel-stack cv-preview-canvas",
         ),
         cls=[Fx.base, Fx.fade_in, "admin-surface-card h-100"],
     )
 
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | CV Preview",
             description="Interactive CV preview — live admin view of the structured resume profile.",
             url=f"{settings.base_url}/cv",
         ),
         *page_frame(
-            Row(
-                summary_card("Work Items", str(summary.work_items), "Current experience entries in the structured CV timeline."),
-                summary_card("Certifications", str(summary.certifications), "Current credential entries in the structured CV data."),
-                summary_card("Tool Groups", str(summary.tool_groups), f"Live source: {summary.source}."),
-                cls="g-4",
-            ),
-            SectionWrap(
-                "CV Preview",
-                Div(action_bar, preview_card),
-            ),
+            status_alert("Local CV seed data", "Showing bundled CV examples; Supabase admin access is not configured.", "warning") if not work_result.configured or not skills_result.configured else "",
+            status_alert("CV data fallback", f"Supabase CV data could not be loaded. {work_result.error or skills_result.error}", "danger") if work_result.error or skills_result.error else "",
+            Div(action_bar, preview_card, cls="cv-preview-workspace"),
             current="/cv",
             title="CV Preview",
         ),
@@ -664,12 +667,14 @@ def cv_edit_page() -> tuple:
     """
     meta = get_cv_meta()
     summary = get_cv_workspace_summary()
-    work_history = list_work_history()
+    work_result = list_work_history_result()
+    skills_result = list_core_skills_result()
+    work_history = work_result.items
     education = list_education()
     certifications = list_certifications()
     tool_categories = list_tool_categories()
     languages = list_languages()
-    core_skills = list_core_skills()
+    core_skills = skills_result.items
     competencies = list_competencies()
 
     # ── HTMX back-link with Faststrap Spinner (Pattern 2) ──
@@ -690,85 +695,97 @@ def cv_edit_page() -> tuple:
     # ── CV Snapshot Hero Card (Left Column lg=5 — Pattern 7) ──
     snapshot_card = Card(
         Div(
-            H3(meta.name, cls="admin-section-title mb-1"),
-            P(meta.role, cls="admin-module-copy text-muted mb-4"),
-            # Contact block
             Div(
-                H3("Contact", cls="admin-subsection-title mb-2"),
                 Div(
-                    Div(Span("Email", cls="admin-field-label"), Strong(meta.email)),
-                    Div(Span("Phone", cls="admin-field-label"), Strong(meta.phone)),
-                    Div(Span("Location", cls="admin-field-label"), Strong(meta.location)),
-                    Div(Span("WhatsApp", cls="admin-field-label"), Strong(meta.whatsapp)),
-                    cls="admin-field-grid admin-detail-block p-3",
-                ),
-                cls="mb-4",
-            ),
-            # Links block
-            Div(
-                H3("Links", cls="admin-subsection-title mb-2"),
-                Div(
-                    Div(Span("GitHub", cls="admin-field-label"), Strong(meta.github, cls="text-break")),
-                    Div(Span("LinkedIn", cls="admin-field-label"), Strong(meta.linkedin, cls="text-break")),
-                    cls="admin-field-grid admin-detail-block p-3",
-                ),
-                cls="mb-4",
-            ),
-            # Data snapshot block
-            Div(
-                H3("Data Snapshot", cls="admin-subsection-title mb-2"),
-                Div(
-                    Div(Span("Experience Roles", cls="admin-field-label"), Strong(str(summary.work_items))),
-                    Div(Span("Certifications", cls="admin-field-label"), Strong(str(summary.certifications))),
-                    Div(Span("Tool Groups", cls="admin-field-label"), Strong(str(summary.tool_groups))),
+                    Span(Icon("person-badge", cls="admin-cv-preview-mark")),
                     Div(
-                        Span("Sync Status", cls="admin-field-label"),
-                        StatusBadge(
-                            "Live sync on" if service_role_is_configured() else "Setup needed",
-                            status="success" if service_role_is_configured() else "warning",
-                            show_dot=True,
-                            pill=True,
-                            cls="admin-badge-sm ms-2",
-                        ),
+                        Span("CV PROFILE", cls="admin-cv-preview-kicker"),
+                        H3(meta.name, cls="admin-cv-preview-name"),
+                        P(meta.role, cls="admin-cv-preview-role"),
                     ),
-                    cls="admin-field-grid admin-detail-block p-3",
+                    cls="admin-cv-preview-heading",
+                ),
+                Div(
+                    Div(Icon("geo-alt"), Span(meta.location or "Location not set")),
+                    Div(Icon("telephone"), Span(meta.phone or "Phone not set")),
+                    Div(Icon("envelope"), Span(meta.email or "Email not set")),
+                    Div(Icon("whatsapp"), Span(meta.whatsapp or "WhatsApp not set")),
+                    cls="admin-cv-preview-contact",
+                ),
+                Div(
+                    A(Icon("github", cls="me-2"), "GitHub", href=meta.github, target="_blank", rel="noreferrer", cls="admin-cv-preview-link") if meta.github else "",
+                    A(Icon("linkedin", cls="me-2"), "LinkedIn", href=meta.linkedin, target="_blank", rel="noreferrer", cls="admin-cv-preview-link") if meta.linkedin else "",
+                    cls="admin-cv-preview-links",
+                ),
+                Div(
+                    Div(Strong(str(summary.work_items)), Span("Experience")),
+                    Div(Strong(str(summary.certifications)), Span("Certificates")),
+                    Div(Strong(str(summary.tool_groups)), Span("Tool groups")),
+                    cls="admin-cv-preview-stats",
+                ),
+                Div(
+                    StatusBadge(
+                        "Live sync on" if service_role_is_configured() else "Setup needed",
+                        status="success" if service_role_is_configured() else "warning",
+                        show_dot=True,
+                        pill=True,
+                        cls="admin-badge-sm",
+                    ),
+                    cls="admin-cv-preview-status",
                 ),
             ),
         ),
-        cls=[Fx.base, Fx.fade_in, "admin-surface-card h-100"],
+        cls=[Fx.base, Fx.fade_in, "admin-surface-card admin-cv-snapshot"],
     )
 
     # ── Editor Form (preserved exactly, modals removed from here) ──
     editor_form = Form(
-        Row(
-            Col(floating_field("Full Name", "name", meta.name, placeholder="Olorundare Micheal Babawale", required=True), span=12, md=6),
-            Col(floating_field("Role", "role", meta.role, placeholder="Full-Stack & AI Systems Architect", required=True), span=12, md=6, cls="mt-3 mt-md-0"),
-            cls="g-3",
+        FormSection(
+            Row(
+                Col(floating_field("Full Name", "name", meta.name, placeholder="Olorundare Micheal Babawale", required=True), span=12, md=6),
+                Col(floating_field("Role", "role", meta.role, placeholder="Full-Stack & AI Systems Architect", required=True), span=12, md=6, cls="mt-3 mt-md-0"),
+                cls="g-3",
+            ),
+            Row(
+                Col(floating_field("Email", "email", meta.email, input_type="email", placeholder="name@example.com"), span=12, md=6),
+                Col(floating_field("Phone", "phone", meta.phone, placeholder="+234..."), span=12, md=6, cls="mt-3 mt-md-0"),
+                cls="g-3 mt-1",
+            ),
+            Row(
+                Col(floating_field("WhatsApp", "whatsapp", meta.whatsapp, placeholder="+234..."), span=12, md=6),
+                Col(floating_field("Location", "location", meta.location, placeholder="Ilorin, Nigeria"), span=12, md=6, cls="mt-3 mt-md-0"),
+                cls="g-3 mt-1",
+            ),
+            Row(
+                Col(floating_field("GitHub URL", "github", meta.github, placeholder="https://github.com/..."), span=12, md=6),
+                Col(floating_field("LinkedIn URL", "linkedin", meta.linkedin, placeholder="https://linkedin.com/in/..."), span=12, md=6, cls="mt-3 mt-md-0"),
+                cls="g-3 mt-1",
+            ),
+            title="Profile and contact",
+            description="",
+            divider=False,
+            cls="admin-form-section",
         ),
-        Row(
-            Col(floating_field("Email", "email", meta.email, input_type="email", placeholder="name@example.com"), span=12, md=6),
-            Col(floating_field("Phone", "phone", meta.phone, placeholder="+234..."), span=12, md=6, cls="mt-3 mt-md-0"),
-            cls="g-3 mt-1",
+        FormSection(
+            textarea_field("Professional Summary", "summary", meta.summary, rows=7, required=True, placeholder="CV summary"),
+            title="Professional summary",
+            description="",
+            divider=False,
+            cls="admin-form-section",
         ),
-        Row(
-            Col(floating_field("WhatsApp", "whatsapp", meta.whatsapp, placeholder="+234..."), span=12, md=6),
-            Col(floating_field("Location", "location", meta.location, placeholder="Ilorin, Nigeria"), span=12, md=6, cls="mt-3 mt-md-0"),
-            cls="g-3 mt-1",
+        FormSection(
+            _manage_card("Core Skills", len(core_skills), "skill", "core-skills-modal", "cv-section-core-skills"),
+            _manage_card("Competencies", len(competencies), "item", "competencies-modal", "cv-section-competencies"),
+            _manage_card("Experience", len(work_history), "role", "work-history-modal", "cv-section-experience"),
+            _manage_card("Education", len(education), "entry", "education-modal", "cv-section-education"),
+            _manage_card("Certifications", len(certifications), "certification", "certifications-modal", "cv-section-certifications"),
+            _manage_card("Tools & Technologies", len(tool_categories), "group", "tools-modal", "cv-section-tools"),
+            _manage_card("Languages", len(languages), "language", "languages-modal", "cv-section-languages"),
+            title="Manage CV sections",
+            description="Open a section to add, edit, or remove its entries. Changes are saved with the profile below.",
+            divider=False,
+            cls="admin-form-section",
         ),
-        Row(
-            Col(floating_field("GitHub URL", "github", meta.github, placeholder="https://github.com/..."), span=12, md=6),
-            Col(floating_field("LinkedIn URL", "linkedin", meta.linkedin, placeholder="https://linkedin.com/in/..."), span=12, md=6, cls="mt-3 mt-md-0"),
-            cls="g-3 mt-1",
-        ),
-        Div(textarea_field("Professional Summary", "summary", meta.summary, rows=7, required=True, placeholder="CV summary"), cls="mt-3"),
-        # Section management cards
-        _manage_card("Core Skills", len(core_skills), "skill", "core-skills-modal", "cv-section-core-skills"),
-        _manage_card("Competencies", len(competencies), "item", "competencies-modal", "cv-section-competencies"),
-        _manage_card("Experience", len(work_history), "role", "work-history-modal", "cv-section-experience"),
-        _manage_card("Education", len(education), "entry", "education-modal", "cv-section-education"),
-        _manage_card("Certifications", len(certifications), "certification", "certifications-modal", "cv-section-certifications"),
-        _manage_card("Tools & Technologies", len(tool_categories), "group", "tools-modal", "cv-section-tools"),
-        _manage_card("Languages", len(languages), "language", "languages-modal", "cv-section-languages"),
         Div(
             loading_action_button("Save CV Profile", endpoint="/cv/save", target="#cv-save-result"),
             Span(
@@ -790,11 +807,6 @@ def cv_edit_page() -> tuple:
     form_panel = Card(
         Div(
             H3("CV Editor", cls="admin-subsection-title"),
-            P(
-                "Update the profile, skills, experience, education, certifications, tools, and languages "
-                "that power both the interactive CV and the branded download.",
-                cls="admin-module-copy mb-4",
-            ),
             Div(
                 Span("Jump to section", cls="admin-field-label me-2"),
                 *[
@@ -814,15 +826,22 @@ def cv_edit_page() -> tuple:
     )
 
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | Edit CV",
             description="CV editor — update profile, skills, experience, education, certifications, tools, and languages.",
             url=f"{settings.base_url}/cv/edit",
         ),
         *page_frame(
             back_link,
+            status_alert("Local CV seed data", "Showing bundled CV examples; Supabase admin access is not configured.", "warning")
+            if not work_result.configured or not skills_result.configured else "",
+            status_alert(
+                "CV data fallback",
+                f"Supabase CV data could not be loaded. {work_result.error or skills_result.error}",
+                "danger",
+            ) if work_result.error or skills_result.error else "",
             Row(
-                Col(snapshot_card, span=12, lg=5),
+                Col(snapshot_card, span=12, lg=5, cls="admin-cv-snapshot-col"),
                 Col(form_panel, span=12, lg=7),
                 cls="g-4",
             ),

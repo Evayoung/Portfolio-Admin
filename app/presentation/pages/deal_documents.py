@@ -483,7 +483,7 @@ def deal_documents_page(*, deal_id: str = "", view: str = "documents") -> tuple:
     selected = get_deal_with_documents(deal_id) if deal_id else None
     if not selected:
         return (
-            *SEO(
+            *SEO(robots="noindex, nofollow",
                 title=f"{settings.app_name} | Deal Not Found",
                 description="Deal not found.",
                 url=f"{settings.base_url}/deals",
@@ -534,7 +534,7 @@ def deal_documents_page(*, deal_id: str = "", view: str = "documents") -> tuple:
     )
 
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | {selected.project_title} - Documents",
             description=f"Documents for {selected.project_title}",
             url=f"{settings.base_url}/deals/{deal_id}",

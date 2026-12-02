@@ -7,6 +7,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 import sys
+from dataclasses import dataclass
 from types import SimpleNamespace
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -14,6 +15,25 @@ from urllib.request import Request, urlopen
 from app.config import settings
 from app.domain.models import AdminCvMeta, CvSaveResult, CvWorkspaceSummary
 from app.infrastructure.supabase_client import service_role_is_configured, supabase_is_configured
+
+
+@dataclass(frozen=True)
+class CvListResult:
+    items: tuple = ()
+    configured: bool = True
+    error: str = ""
+
+
+def _cv_list_result(table: str, query: str, seed_name: str) -> CvListResult:
+    if not service_role_is_configured():
+        return CvListResult(items=tuple(_local_seed(seed_name, tuple())), configured=False)
+    try:
+        rows = _rest_request("GET", table, use_service_role=True, query=query)
+        if not isinstance(rows, list):
+            return CvListResult(items=tuple(_local_seed(seed_name, tuple())), error=f"Unexpected response while reading {table}.")
+        return CvListResult(items=tuple(rows))
+    except Exception as exc:
+        return CvListResult(items=tuple(_local_seed(seed_name, tuple())), error=str(exc))
 
 
 def _rest_headers(*, use_service_role: bool = False, prefer: str | None = None) -> dict[str, str]:
@@ -126,6 +146,14 @@ def list_work_history():
     return _local_seed("WORK_HISTORY", tuple())
 
 
+def list_work_history_result() -> CvListResult:
+    result = _cv_list_result("cv_work_history", "?select=title,organisation,period,location,bullets&order=sort_order.asc", "WORK_HISTORY")
+    if result.configured and not result.error:
+        from types import SimpleNamespace
+        return CvListResult(items=tuple(SimpleNamespace(title=row.get("title", ""), organisation=row.get("organisation", ""), period=row.get("period", ""), location=row.get("location", ""), bullets=tuple(row.get("bullets") or [])) for row in result.items))
+    return result
+
+
 def list_education():
     if supabase_is_configured():
         try:
@@ -208,6 +236,13 @@ def list_core_skills() -> tuple[str, ...]:
         except (HTTPError, URLError, TimeoutError, ValueError, KeyError):
             pass
     return _local_seed("CORE_SKILLS", tuple())
+
+
+def list_core_skills_result() -> CvListResult:
+    result = _cv_list_result("cv_core_skills", "?select=label&order=sort_order.asc", "CORE_SKILLS")
+    if result.configured and not result.error:
+        return CvListResult(items=tuple(row.get("label", "").strip() for row in result.items if row.get("label")))
+    return result
 
 
 def list_competencies() -> tuple[str, ...]:

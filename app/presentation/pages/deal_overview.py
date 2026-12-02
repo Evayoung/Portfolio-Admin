@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fasthtml.common import A, Div, H3, P, Span, Strong
-from faststrap import Badge, Card, Col, EmptyState, Fx, Icon, Row, SEO, Spinner
+from faststrap import Badge, Card, Col, EmptyState, Fx, Icon, KeyValueList, RecordDetail, Row, SEO, Spinner
 
 from app.config import settings
 from app.domain.models import AdminDeal
@@ -17,15 +17,14 @@ def _overview_tab(selected: AdminDeal) -> Div:
     docs = sorted(selected.documents, key=lambda doc: doc.updated_at, reverse=True)
     recent_docs = docs[:4]
 
-    client_card = Card(
-        H3("Client", cls="admin-subsection-title"),
-        Div(
-            Div(Span("Name", cls="admin-field-label"), Strong(selected.client_name or "Not set")),
-            Div(Span("Email", cls="admin-field-label"), Strong(selected.client_email or "Not set")),
-            Div(Span("Phone", cls="admin-field-label"), Strong(selected.client_phone or "Not set")),
-            Div(Span("Company", cls="admin-field-label"), Strong(selected.company or "Independent")),
-            cls="admin-field-grid",
-        ),
+    client_card = RecordDetail(
+        [
+            ("Name", selected.client_name or "Not set"),
+            ("Email", selected.client_email or "Not set"),
+            ("Phone", selected.client_phone or "Not set"),
+            ("Company", selected.company or "Independent"),
+        ],
+        title="Client",
         cls="admin-detail-block h-100",
     )
 
@@ -41,10 +40,12 @@ def _overview_tab(selected: AdminDeal) -> Div:
             cls="d-flex align-items-center justify-content-between gap-2",
         ),
         P(selected.summary or "No project brief saved yet.", cls="admin-module-copy deal-overview-summary mt-3 mb-3"),
-        Div(
-            Div(Span("Service", cls="admin-field-label"), Strong(selected.service_type or "Not set")),
-            Div(Span("Deposit", cls="admin-field-label"), Strong(f"{selected.deposit_percent}%")),
-            cls="admin-field-grid",
+        KeyValueList(
+            [
+                ("Service", selected.service_type or "Not set"),
+                ("Deposit", f"{selected.deposit_percent}%"),
+            ],
+            cls="admin-key-value-list",
         ),
         cls="admin-detail-block h-100",
     )
@@ -105,7 +106,7 @@ def deal_overview_page(*, deal_id: str = "", view: str = "overview") -> tuple:
     selected = get_deal_with_documents(deal_id) if deal_id else None
     if not selected:
         return (
-            *SEO(
+            *SEO(robots="noindex, nofollow",
                 title=f"{settings.app_name} | Deal Not Found",
                 description="Deal not found.",
                 url=f"{settings.base_url}/deals",
@@ -156,7 +157,7 @@ def deal_overview_page(*, deal_id: str = "", view: str = "overview") -> tuple:
     )
 
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | {selected.project_title}",
             description=f"Deal details for {selected.project_title}",
             url=f"{settings.base_url}/deals/{deal_id}",

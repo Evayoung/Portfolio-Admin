@@ -38,6 +38,7 @@ def media_picker_field(
         Img(
             src=value or "", alt=f"{label} preview", id=preview_id,
             cls="img-fluid rounded mt-2" + (" d-none" if not value else ""),
+            width=640, height=400, loading="lazy",
             style="max-height: 150px; object-fit: contain;",
         ),
         P(help_text or f"{len(assets)} images available from the Media Library.", cls="admin-module-copy small mb-0 mt-1"),

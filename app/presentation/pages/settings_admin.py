@@ -459,7 +459,7 @@ def settings_profile_page() -> tuple:
         cls="admin-settings-form",
     )
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | Profile Settings",
             description="Manage the public profile, contact information, links, and search metadata.",
             url=f"{settings.base_url}/settings",
@@ -471,6 +471,7 @@ def settings_profile_page() -> tuple:
                     Div(
                         H2("Public profile", cls="admin-section-title mb-1"),
                         P("Update the information used across your portfolio, CV, contact surfaces, and search previews.", cls="admin-module-copy mb-4"),
+                        status_alert("Showing bundled profile defaults", "Supabase is not configured; values below are local defaults.", "warning") if profile.source == "local" else status_alert("Profile read failed; showing bundled defaults", profile.source_error, "danger") if profile.source == "local_fallback" else "",
                         profile_form,
                         cls="admin-panel-stack",
                     ),
@@ -522,7 +523,7 @@ def settings_access_page() -> tuple:
     )
 
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | Admin Access",
             description="Manage login credentials for the Neo Admin dashboard.",
             url=f"{settings.base_url}/settings/access",
@@ -543,7 +544,7 @@ def settings_access_page() -> tuple:
 
 def settings_accounts_page() -> tuple:
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | Payment Accounts",
             description="Manage bank and payment accounts for deal invoices.",
             url=f"{settings.base_url}/settings/accounts",
@@ -565,7 +566,7 @@ def settings_accounts_page() -> tuple:
 
 def settings_ai_page() -> tuple:
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | AI Provider Settings",
             description="Manage AI providers for proposal and quote drafting.",
             url=f"{settings.base_url}/settings/ai",
@@ -626,7 +627,7 @@ def settings_health_page() -> tuple:
     )
 
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | Production Health",
             description="Production environment health checks and GitHub pulse.",
             url=f"{settings.base_url}/settings/health",

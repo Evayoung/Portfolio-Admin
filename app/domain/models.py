@@ -51,6 +51,7 @@ class ProjectWorkspaceSummary:
     featured: int
     categories: int
     source: str
+    source_error: str = ""
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,7 @@ class BlogWorkspaceSummary:
     categories: int
     published: int
     source: str
+    source_error: str = ""
 
 
 @dataclass(frozen=True)
@@ -136,6 +138,20 @@ class ContentSaveResult:
     tone: str
     message: str
     record_id: str = ""
+
+
+@dataclass(frozen=True)
+class ContentListResult:
+    items: tuple = ()
+    configured: bool = True
+    error: str = ""
+
+
+@dataclass(frozen=True)
+class HomeContentResult:
+    item: "AdminHomeContent | None" = None
+    configured: bool = True
+    error: str = ""
 
 
 @dataclass(frozen=True)
@@ -265,6 +281,8 @@ class AdminDeal:
     source: str
     documents: tuple[DealDocument, ...]
     latest_document: DealDocument | None
+    source_entry_id: str = ""
+    source_kind: str = "manual"
 
 
 @dataclass(frozen=True)
@@ -360,6 +378,7 @@ class AdminSiteProfile:
     seo_title: str
     seo_description: str
     source: str
+    source_error: str = ""
 
 
 @dataclass(frozen=True)

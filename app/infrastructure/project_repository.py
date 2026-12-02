@@ -139,17 +139,25 @@ def _load_supabase_projects() -> tuple[AdminProject, ...]:
     return tuple(_project_from_supabase(row) for row in rows)
 
 
-def _load_projects() -> tuple[AdminProject, ...]:
+def _load_projects(*, include_source: bool = False):
     if service_role_is_configured():
         try:
-            return _load_supabase_projects()
-        except (HTTPError, URLError, TimeoutError, ValueError, KeyError):
-            pass
-    return _load_local_projects()
+            items = _load_supabase_projects()
+            if not items:
+                items = _load_local_projects()
+                source = "local_fallback"
+                error = "Supabase returned no project rows; showing local seed examples." if service_role_is_configured() else ""
+                return (items, source, error) if include_source else items
+            return (items, "supabase", "") if include_source else items
+        except Exception as exc:
+            items = _load_local_projects()
+            return (items, "local_fallback", str(exc)) if include_source else items
+    items = _load_local_projects()
+    return (items, "local", "") if include_source else items
 
 
-def list_projects(*, category: str = "all", featured_only: bool = False, search: str = "") -> tuple[AdminProject, ...]:
-    items = _load_projects()
+def list_projects(*, category: str = "all", featured_only: bool = False, search: str = "", include_source: bool = False):
+    items, source, error = _load_projects(include_source=True)
     if category != "all":
         items = tuple(item for item in items if item.category == category)
     if featured_only:
@@ -161,7 +169,7 @@ def list_projects(*, category: str = "all", featured_only: bool = False, search:
             for item in items
             if query in item.title.lower() or query in item.summary.lower() or query in item.slug.lower()
         )
-    return items
+    return (items, source, error) if include_source else items
 
 
 def get_project(slug: str) -> AdminProject | None:
@@ -184,14 +192,14 @@ def list_project_categories() -> tuple[tuple[str, str], ...]:
 
 
 def get_project_workspace_summary() -> ProjectWorkspaceSummary:
-    items = _load_projects()
+    items, source, error = _load_projects(include_source=True)
     categories = {item.category for item in items}
-    source = items[0].source.title() if items else "Local"
     return ProjectWorkspaceSummary(
         total=len(items),
         featured=sum(1 for item in items if item.featured),
         categories=len(categories),
         source=source,
+        source_error=error,
     )
 
 

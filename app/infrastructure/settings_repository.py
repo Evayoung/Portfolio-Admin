@@ -85,8 +85,9 @@ def get_site_profile() -> AdminSiteProfile:
             seo_description=site_row.get("seo_description") or fallback.seo_description,
             source="supabase",
         )
-    except (HTTPError, URLError, TimeoutError, ValueError, KeyError):
-        return _local_settings()
+    except Exception as exc:
+        fallback = _local_settings()
+        return AdminSiteProfile(**{**fallback.__dict__, "source": "local_fallback", "source_error": str(exc)})
 
 
 def save_site_profile(

@@ -23,10 +23,14 @@ except ImportError:
 def setup_document_routes(app: Any) -> None:
     @app.get("/documents/{token}")
     def public_document(token: str) -> Any:
-        deal, doc = get_document_by_token(token)
+        return document_portal_page(token=token)
+
+    @app.post("/documents/{token}/view")
+    def public_document_view(token: str) -> Any:
+        _, doc = get_document_by_token(token)
         if doc:
             record_document_view(doc.document_id)
-        return document_portal_page(token=token)
+        return Response(status_code=204)
 
     @app.post("/documents/{token}/respond")
     def public_document_respond(
@@ -46,12 +50,7 @@ def setup_document_routes(app: Any) -> None:
             selected_package=selected_package,
         )
         page = document_portal_page(token=token, message=message, tone=tone)
-        from faststrap.presets import toast_response
-        return toast_response(
-            content=page,
-            message=message,
-            variant=tone,
-        )
+        return page, toast_fragment("Response received", message, variant=tone)
 
     @app.get("/documents/{token}/pdf")
     def public_document_pdf(token: str) -> Any:

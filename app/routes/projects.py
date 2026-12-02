@@ -143,4 +143,4 @@ def setup_project_routes(app: Any) -> None:
                 toast_fragment("Project saved", result.message),
             )
         title_text = "Save not completed"
-        return project_save_status_fragment(title_text, result.message, tone=result.tone)
+        return project_save_status_fragment(title_text, result.message, tone=result.tone, slug=result.slug or slug, published=bool(published))

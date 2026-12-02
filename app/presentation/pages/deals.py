@@ -65,6 +65,9 @@ def _quick_document_form(prefill: dict[str, str] | None = None) -> Form:
     initial_title = values.get("project_title", "")
     initial_summary = values.get("summary", "")
     return Form(
+        Input(type="hidden", name="source_submission_id", value=values.get("source_submission_id", "")),
+        Input(type="hidden", name="source_submission_kind", value=values.get("source_submission_kind", "")),
+        P("Created from an inquiry. Saving creates the client project; the inquiry stays in your inbox for follow-up.", cls="admin-module-copy mb-3") if values.get("source_submission_id") else "",
         Div(
             P("Client", cls="admin-form-section-title"),
             Row(
@@ -315,6 +318,7 @@ def deals_workspace_page(
                     cls="d-flex flex-column flex-xl-row justify-content-between align-items-start gap-3",
                 ),
                 P(selected.summary or "No project summary has been added yet.", cls="admin-module-copy mt-3 mb-0"),
+                A("Return to source inquiry", href=f"/submissions/detail?entry_id={selected.source_entry_id}&kind={selected.source_kind}", cls="btn admin-muted-btn btn-sm mt-3") if selected.source_entry_id and selected.source_kind in {"contact", "booking"} else "",
                 Div(
                     A(Icon("pencil", cls="me-1"), "Edit project", href=f"/deals/{selected.deal_id}?view=edit", cls="btn admin-muted-btn btn-sm"),
                     A(Icon("box-arrow-up-right", cls="me-1"), "Open full workspace", href=f"/deals/{selected.deal_id}?view=documents", cls="btn admin-module-btn btn-sm"),
@@ -380,7 +384,7 @@ def deals_workspace_page(
 
     document_total = summary.proposals + summary.quotes + summary.invoices
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | Deals",
             description="Client project workspaces for proposals, quotations, invoices, links, and payment responses.",
             url=f"{settings.base_url}/deals",

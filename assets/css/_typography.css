@@ -49,6 +49,7 @@ a {
 /* ── Page title (admin-page-title is legacy alias for app-hero-title) ── */
 
 .admin-page-title,
+.admin-page-header h1,
 .admin-section-title,
 .admin-module-title,
 .admin-activity-title,
@@ -57,7 +58,8 @@ a {
   font-family: "Space Grotesk", "Segoe UI", sans-serif;
 }
 
-.admin-page-title {
+.admin-page-title,
+.admin-page-header h1 {
   font-size: clamp(1.5rem, 2.6vw, 2rem);
   line-height: 1.1;
   letter-spacing: -0.02em;

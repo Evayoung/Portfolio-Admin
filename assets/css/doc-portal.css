@@ -543,6 +543,26 @@
 
 /* ── Expiry warning ───────────────────────────────────────── */
 
+.doc-demo-banner {
+  max-width: 1120px;
+  margin: 1rem auto 0;
+  padding: 0.75rem 1rem;
+  color: #654c19;
+  background: #fff6db;
+  border: 1px solid #f0d78d;
+  border-radius: 0.75rem;
+  line-height: 1.5;
+}
+
+.doc-demo-banner strong {
+  display: block;
+  margin-bottom: 0.15rem;
+}
+
+.doc-demo-banner p {
+  font-size: 0.9rem;
+}
+
 .doc-expiry-banner {
   display: flex;
   align-items: flex-start;
@@ -705,6 +725,11 @@
   outline: none;
   border-color: rgba(70, 200, 238, 0.5);
   background: rgba(255, 255, 255, 0.09);
+}
+
+.doc-response-input:focus-visible {
+  outline: 2px solid var(--doc-cyan-strong);
+  outline-offset: 2px;
 }
 
 .doc-response-textarea {
@@ -1264,6 +1289,11 @@
   outline: none;
 }
 
+.doc-modal-input:focus-visible {
+  outline: 2px solid var(--doc-cyan-strong);
+  outline-offset: 2px;
+}
+
 .doc-modal-input::placeholder {
   color: var(--doc-dim);
 }
@@ -1294,7 +1324,7 @@
   font-size: 0.88rem;
   min-height: 2.6rem;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .doc-btn-danger:hover {

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import secrets
 from datetime import date, datetime, timezone
 from urllib.error import HTTPError, URLError
@@ -269,6 +270,8 @@ def _deal_from_supabase(row: dict[str, object]) -> AdminDeal:
         source="supabase",
         documents=documents,
         latest_document=latest,
+        source_entry_id=str(row.get("source_entry_id") or ""),
+        source_kind=str(row.get("source_kind") or "manual"),
     )
 
 
@@ -280,7 +283,7 @@ def _load_supabase_deals() -> tuple[AdminDeal, ...]:
             "select": (
                 "id,client_name,client_email,client_phone,company,project_title,service_type,stage,summary,"
                 "background_text,scope_notes,option_notes_text,tech_stack,timeline_text,payment_terms,exclusions_text,closing_note,"
-                "sections_json,"
+                "sections_json,source_kind,source_entry_id,"
                 "amount_ngn,deposit_percent,updated_at,"
                 "client_documents(id,kind,status,title,document_number,public_token,total_amount,valid_until,due_date,updated_at,line_items,payment_account_id,summary,payment_terms,sections_json)"
             ),
@@ -509,6 +512,17 @@ def save_document_response(
         return False, "info", "This invoice is already marked as paid."
     if not service_role_is_configured():
         return False, "info", "Supabase write path is not configured yet, so client responses cannot be recorded from this environment."
+    if action in {"accepted", "rejected", "payment_submitted"}:
+        prior = list_document_responses(document.document_id)
+        if any(response.action == action for response in prior):
+            return False, "info", "This response has already been recorded. You do not need to submit it again."
+    if action in {"accepted", "rejected", "commented", "payment_submitted"}:
+        if not responder_name.strip() or len(responder_name.strip()) > 120:
+            return False, "warning", "Enter your name using no more than 120 characters."
+        if len(responder_email.strip()) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+", responder_email.strip()):
+            return False, "warning", "Enter a valid email address using no more than 254 characters."
+        if len(comment.strip()) > 4000:
+            return False, "warning", "Keep your comment under 4,000 characters."
 
     # Prepend selected package to comment so it's clearly visible in response history
     comment_body = comment.strip()
@@ -541,6 +555,13 @@ def save_document_response(
                 payload={"stage": "invoiced"},
                 prefer="return=minimal",
             )
+        record_audit_event(
+            action=f"public_document_{action}",
+            target_type="client_document",
+            target_id=document.document_id,
+            actor_email=responder_email,
+            detail=f"{document.kind}: {deal.project_title}"[:1000],
+        )
         messages = {
             "accepted": "The document has been marked as accepted. You can follow up from the admin dashboard.",
             "rejected": "The rejection note has been recorded.",
@@ -822,6 +843,8 @@ def save_deal_document(
     valid_until: str,
     due_date: str,
     invoice_payment_terms: str = "",
+    source_submission_id: str = "",
+    source_submission_kind: str = "",
 ) -> DealSaveResult:
     if not client_name.strip() or not client_email.strip() or not project_title.strip() or not document_title.strip():
         return DealSaveResult(
@@ -881,6 +904,11 @@ def save_deal_document(
         "deposit_percent": deposit_value,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
+    if source_submission_id.strip():
+        if source_submission_kind not in {"contact", "booking"}:
+            return DealSaveResult(False, "warning", "Choose a valid source inquiry type.", "Validation")
+        deal_payload["source_kind"] = source_submission_kind
+        deal_payload["source_entry_id"] = source_submission_id.strip()
 
     try:
         saved_deal_id = deal_id.strip()
@@ -1202,8 +1230,13 @@ def save_quick_document(
     valid_until: str,
     due_date: str,
     invoice_payment_terms: str = "",
+    source_submission_id: str = "",
+    source_submission_kind: str = "",
 ) -> DealSaveResult:
     """Create a proposal, quote, or invoice without requiring a full pipeline workflow."""
+
+    if source_submission_id.strip() and source_submission_kind not in {"contact", "booking"}:
+        return DealSaveResult(False, "warning", "Choose a valid source inquiry type.", "Validation")
 
     stage = {
         "proposal": "proposal",
@@ -1215,7 +1248,7 @@ def save_quick_document(
     if not clean_line_items and amount_ngn.strip():
         clean_line_items = f"{project_title.strip() or document_title.strip()} | {clean_summary} | 1 | {amount_ngn.strip()}"
 
-    return save_deal_document(
+    result = save_deal_document(
         deal_id="",
         client_name=client_name,
         client_email=client_email,
@@ -1244,4 +1277,7 @@ def save_quick_document(
         valid_until=valid_until,
         due_date=due_date,
         invoice_payment_terms=invoice_payment_terms,
+        source_submission_id=source_submission_id,
+        source_submission_kind=source_submission_kind,
     )
+    return result

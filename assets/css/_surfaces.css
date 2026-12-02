@@ -27,6 +27,590 @@ body {
   border-color: rgba(45, 184, 232, 0.24) !important;
 }
 
+.admin-cv-snapshot {
+  background:
+    radial-gradient(circle at 92% 3%, rgba(45, 184, 232, 0.16), transparent 35%),
+    linear-gradient(160deg, rgba(17, 37, 58, 0.98), rgba(11, 22, 36, 0.98));
+}
+
+.admin-cv-preview-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  padding: 0.35rem 0 1.25rem;
+  border-bottom: 1px solid rgba(130, 183, 214, 0.16);
+}
+
+.admin-cv-preview-mark {
+  display: grid;
+  flex: 0 0 2.8rem;
+  width: 2.8rem;
+  height: 2.8rem;
+  place-items: center;
+  border: 1px solid rgba(45, 184, 232, 0.34);
+  border-radius: 0.85rem;
+  background: rgba(45, 184, 232, 0.12);
+  color: var(--admin-primary);
+  font-size: 1.2rem;
+}
+
+.admin-cv-preview-kicker {
+  color: var(--admin-primary);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.admin-cv-preview-name {
+  margin: 0.3rem 0 0.2rem;
+  font-family: "Space Grotesk", "Segoe UI", sans-serif;
+  font-size: clamp(1.3rem, 2vw, 1.75rem);
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.admin-cv-preview-role {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.admin-cv-preview-contact {
+  display: grid;
+  gap: 0.65rem;
+  padding: 1.1rem 0;
+}
+
+.admin-cv-preview-contact > div {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.65rem;
+  color: var(--admin-muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.admin-cv-preview-contact > div > :first-child {
+  margin-top: 0.15rem;
+  color: var(--admin-primary);
+}
+
+.admin-cv-preview-contact > div > span {
+  min-width: 0;
+  color: var(--admin-text);
+  overflow-wrap: anywhere;
+}
+
+.admin-cv-preview-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding-bottom: 1rem;
+}
+
+.admin-cv-preview-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid rgba(130, 183, 214, 0.16);
+  border-radius: 0.65rem;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--admin-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.admin-cv-preview-link:hover {
+  border-color: rgba(45, 184, 232, 0.4);
+  color: var(--admin-primary);
+}
+
+.admin-cv-preview-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+  padding-top: 0.95rem;
+  border-top: 1px solid rgba(130, 183, 214, 0.14);
+}
+
+.admin-cv-preview-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.admin-cv-preview-stats strong {
+  font-family: "Space Grotesk", "Segoe UI", sans-serif;
+  font-size: 1.2rem;
+  line-height: 1.2;
+}
+
+.admin-cv-preview-stats span {
+  color: var(--admin-muted);
+  font-size: 0.65rem;
+  line-height: 1.3;
+}
+
+.admin-cv-preview-status {
+  margin-top: 1rem;
+}
+
+[data-bs-theme="light"] .admin-cv-snapshot {
+  background:
+    radial-gradient(circle at 92% 3%, rgba(45, 184, 232, 0.12), transparent 35%),
+    linear-gradient(160deg, #ffffff, #f5f9fc);
+}
+
+[data-bs-theme="light"] .admin-cv-preview-contact > div > span,
+[data-bs-theme="light"] .admin-cv-preview-name,
+[data-bs-theme="light"] .admin-cv-preview-link {
+  color: #172536;
+}
+
+/* Structured CV preview canvas */
+.cv-preview-workspace {
+  display: grid;
+  gap: 1rem;
+}
+
+.cv-preview-workspace > .mb-4 {
+  margin-bottom: 0 !important;
+}
+
+.cv-preview-workspace > .admin-surface-card {
+  background: linear-gradient(180deg, rgba(14, 28, 45, 0.98), rgba(9, 19, 32, 0.98));
+}
+
+.cv-preview-canvas {
+  padding: clamp(1rem, 2.4vw, 2rem);
+}
+
+.cv-preview-header {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(1.2rem, 3vw, 2.3rem);
+  border: 1px solid rgba(45, 184, 232, 0.22);
+  border-radius: 1rem;
+  background:
+    radial-gradient(circle at 95% 0%, rgba(45, 184, 232, 0.2), transparent 34%),
+    linear-gradient(135deg, rgba(19, 42, 65, 0.98), rgba(11, 24, 39, 0.98));
+}
+
+.cv-preview-header::after {
+  position: absolute;
+  right: 1.2rem;
+  bottom: -3.2rem;
+  width: 8rem;
+  height: 8rem;
+  border: 1px solid rgba(45, 184, 232, 0.12);
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
+
+.cv-preview-identity {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  margin-bottom: 1.5rem;
+}
+
+.cv-preview-avatar {
+  display: grid;
+  flex: 0 0 4rem;
+  width: 4rem;
+  height: 4rem;
+  place-items: center;
+  border: 1px solid rgba(45, 184, 232, 0.48);
+  border-radius: 1.15rem;
+  background: linear-gradient(145deg, rgba(45, 184, 232, 0.24), rgba(45, 184, 232, 0.07));
+  color: #69d7f7;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.cv-preview-avatar-icon {
+  font-size: 1.65rem;
+}
+
+.cv-preview-kicker {
+  color: #70d8f5;
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+}
+
+.cv-preview-name {
+  margin: 0.35rem 0 0.25rem;
+  color: #f3f8fc;
+  font-family: "Space Grotesk", "Segoe UI", sans-serif;
+  font-size: clamp(1.55rem, 3vw, 2.35rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+
+.cv-preview-role {
+  margin: 0;
+  color: #a9bdcf;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.cv-contact-grid {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.cv-contact-chip {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.48rem 0.7rem;
+  border: 1px solid rgba(169, 195, 216, 0.16);
+  border-radius: 0.7rem;
+  background: rgba(6, 16, 27, 0.34);
+  color: #d5e2ec;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+a.cv-contact-chip:hover {
+  border-color: rgba(45, 184, 232, 0.45);
+  background: rgba(45, 184, 232, 0.1);
+  color: #8be3fa;
+}
+
+.cv-contact-chip > i,
+.cv-contact-chip > .bi {
+  flex: 0 0 auto;
+  color: #6bd7f3;
+}
+
+.cv-preview-summary {
+  padding: 1.2rem 1.3rem;
+  border: 1px solid rgba(130, 183, 214, 0.14);
+  border-left: 3px solid var(--admin-primary);
+  border-radius: 0.85rem;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.cv-preview-summary .admin-subsection-title,
+.cv-preview-section-title {
+  color: #e5f1f8;
+  font-family: "Space Grotesk", "Segoe UI", sans-serif;
+  font-size: 1.03rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.cv-preview-summary .admin-module-copy {
+  margin: 0;
+  color: #b3c3d1;
+  font-size: 0.92rem;
+  line-height: 1.75;
+}
+
+.cv-preview-section {
+  padding: 0.25rem 0 0.5rem;
+}
+
+.cv-preview-section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+}
+
+.cv-preview-section-title::after {
+  height: 1px;
+  flex: 1;
+  background: rgba(130, 183, 214, 0.16);
+  content: "";
+}
+
+.cv-sidebar-card.cv-preview-sidebar-card {
+  padding: 1.15rem;
+  border: 1px solid rgba(130, 183, 214, 0.15);
+  border-radius: 0.85rem;
+  background: linear-gradient(155deg, rgba(18, 35, 54, 0.9), rgba(12, 24, 39, 0.9));
+  box-shadow: none;
+}
+
+.cv-sidebar-card.cv-preview-sidebar-card .cv-sidebar-title {
+  margin-bottom: 0.8rem;
+  color: #e5f1f8;
+  font-family: "Space Grotesk", "Segoe UI", sans-serif;
+  font-size: 0.98rem;
+}
+
+.cv-preview-sidebar-card .cv-skill-list {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cv-preview-sidebar-card .cv-skill-item {
+  position: relative;
+  padding-left: 1rem;
+  color: #c7d5e1;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.cv-preview-sidebar-card .cv-skill-item::before {
+  position: absolute;
+  top: 0.55em;
+  left: 0;
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: var(--admin-primary);
+  content: "";
+}
+
+.cv-preview-canvas .cv-timeline-entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  gap: 0.8rem;
+  padding-bottom: 1.15rem;
+}
+
+.cv-preview-canvas .cv-work-body {
+  min-width: 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(130, 183, 214, 0.13);
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.cv-preview-canvas .cv-role-title {
+  margin: 0;
+  color: #e8f1f7;
+  font-family: "Space Grotesk", "Segoe UI", sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.cv-preview-canvas .cv-period-pill {
+  display: inline-flex;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid rgba(45, 184, 232, 0.22);
+  border-radius: 99px;
+  background: rgba(45, 184, 232, 0.08);
+  color: #78d8f2;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.cv-preview-canvas .cv-org-line {
+  color: #9db1c2;
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.cv-preview-canvas .cv-bullet-list {
+  padding-left: 1.1rem;
+  color: #b6c6d3;
+  font-size: 0.84rem;
+  line-height: 1.65;
+}
+
+.cv-preview-canvas .cv-tools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.7rem;
+}
+
+.cv-preview-canvas .cv-tool-block {
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid rgba(130, 183, 214, 0.13);
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.cv-preview-canvas .cv-tool-category {
+  margin: 0 0 0.55rem;
+  color: #deebf4;
+  font-family: "Space Grotesk", "Segoe UI", sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.cv-preview-canvas .cv-tool-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.cv-preview-canvas .cv-tool-badge {
+  display: inline-flex;
+  padding: 0.28rem 0.48rem;
+  border: 1px solid rgba(130, 183, 214, 0.14);
+  border-radius: 0.45rem;
+  background: rgba(6, 16, 27, 0.32);
+  color: #b9cbd8;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.cv-preview-canvas .cv-cert-list {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.cv-preview-canvas .cv-cert-row {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.65rem;
+  padding: 0.7rem;
+  border: 1px solid rgba(130, 183, 214, 0.12);
+  border-radius: 0.7rem;
+  background: rgba(255, 255, 255, 0.025);
+  color: #d5e2ec;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.cv-preview-canvas .cv-cert-icon-box {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 0.55rem;
+  background: rgba(45, 184, 232, 0.1);
+  color: #72d8f3;
+}
+
+.cv-preview-canvas .cv-cert-row p {
+  margin-top: 0.2rem;
+  color: #91a8ba !important;
+  line-height: 1.4;
+}
+
+[data-bs-theme="light"] .cv-preview-header {
+  background:
+    radial-gradient(circle at 95% 0%, rgba(45, 184, 232, 0.15), transparent 34%),
+    linear-gradient(135deg, #edf8fc, #f7fafc);
+}
+
+[data-bs-theme="light"] .cv-preview-name,
+[data-bs-theme="light"] .cv-preview-summary .admin-subsection-title,
+[data-bs-theme="light"] .cv-preview-section-title,
+[data-bs-theme="light"] .cv-sidebar-card.cv-preview-sidebar-card .cv-sidebar-title {
+  color: #1b2e40;
+}
+
+[data-bs-theme="light"] .cv-preview-role,
+[data-bs-theme="light"] .cv-preview-summary .admin-module-copy,
+[data-bs-theme="light"] .cv-preview-sidebar-card .cv-skill-item {
+  color: #536779;
+}
+
+[data-bs-theme="light"] .cv-preview-canvas .cv-role-title,
+[data-bs-theme="light"] .cv-preview-canvas .cv-tool-category {
+  color: #22384a;
+}
+
+[data-bs-theme="light"] .cv-preview-canvas .cv-org-line,
+[data-bs-theme="light"] .cv-preview-canvas .cv-bullet-list,
+[data-bs-theme="light"] .cv-preview-canvas .cv-cert-row {
+  color: #52697b;
+}
+
+[data-bs-theme="light"] .cv-preview-canvas .cv-tool-badge {
+  border-color: rgba(35, 77, 104, 0.14);
+  background: rgba(255, 255, 255, 0.76);
+  color: #52697b;
+}
+
+[data-bs-theme="light"] .cv-contact-chip {
+  border-color: rgba(35, 77, 104, 0.14);
+  background: rgba(255, 255, 255, 0.72);
+  color: #294154;
+}
+
+[data-bs-theme="light"] .cv-sidebar-card.cv-preview-sidebar-card {
+  background: linear-gradient(155deg, #ffffff, #f5f9fc);
+}
+
+@media (max-width: 575.98px) {
+  .cv-preview-canvas {
+    padding: 0.8rem;
+  }
+
+  .cv-preview-header {
+    padding: 1rem;
+    border-radius: 0.8rem;
+  }
+
+  .cv-preview-identity {
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .cv-preview-avatar {
+    flex-basis: 2.9rem;
+    width: 2.9rem;
+    height: 2.9rem;
+    border-radius: 0.85rem;
+  }
+
+  .cv-preview-role {
+    font-size: 0.88rem;
+  }
+
+  .cv-contact-grid {
+    gap: 0.4rem;
+  }
+
+  .cv-contact-chip {
+    padding: 0.42rem 0.55rem;
+    font-size: 0.72rem;
+  }
+
+  .cv-preview-summary {
+    padding: 0.95rem;
+  }
+}
+
+@media (max-width: 359.98px) {
+  .cv-preview-name {
+    font-size: 1.3rem;
+  }
+
+  .cv-preview-role {
+    font-size: 0.8rem;
+  }
+
+  .cv-preview-avatar {
+    flex-basis: 2.6rem;
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+}
+
 /* ── Project card additions ────────────────────────────── */
 
 .admin-project-card {

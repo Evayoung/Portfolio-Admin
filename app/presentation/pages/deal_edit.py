@@ -1,9 +1,9 @@
-"""Deal detail edit tab module — form management, section editor, payment terms, and deletion."""
+"""Deal detail edit tab module â€” form management, section editor, payment terms, and deletion."""
 
 from __future__ import annotations
 
 from fasthtml.common import A, Button, Div, Form, Input, Label, P, Script, Span, Textarea
-from faststrap import Badge, Card, Col, EmptyState, Fx, Icon, Modal, Row, SEO, Spinner
+from faststrap import Badge, Card, Col, EmptyState, FormSection, Fx, Icon, Modal, Row, SEO, Spinner
 
 from app.config import settings
 from app.domain.deal_content import parse_document_sections
@@ -55,7 +55,7 @@ def _section_items_list(sections: list) -> list:
 
 
 def _section_manager(selected: AdminDeal) -> Div:
-    """Section Manager — add, edit, remove, reorder document sections."""
+    """Section Manager â€” add, edit, remove, reorder document sections."""
     sections = parse_document_sections(selected.sections_json)
 
     section_modal = Modal(
@@ -192,10 +192,6 @@ def _section_manager(selected: AdminDeal) -> Div:
     return Div(
         Div(
             P("Document Sections", cls="admin-form-section-title"),
-            P(
-                "Add and manage narrative sections for the proposal. These render as markdown on the client portal.",
-                cls="admin-module-copy mb-3 small",
-            ),
             Div(id="section-list-container", *_section_items_list(sections)),
             Div(
                 Button(
@@ -215,13 +211,11 @@ def _section_manager(selected: AdminDeal) -> Div:
 
 
 def _edit_tab(selected: AdminDeal) -> Div:
-    """Edit tab — deal settings form refactored from the old editor."""
+    """Edit tab â€” deal settings form refactored from the old editor."""
     accounts = list_payment_accounts()
     return Form(
         Input(type="hidden", name="deal_id", value=selected.deal_id),
-        # Client Info
-        Div(
-            P("Client Info", cls="admin-form-section-title"),
+        FormSection(
             Row(
                 Col(floating_field("Client Name", "client_name", selected.client_name, placeholder="Client name", required=True), span=12, md=6),
                 Col(floating_field("Client Email", "client_email", selected.client_email, input_type="email", placeholder="client@example.com", required=True), span=12, md=6, cls="mt-3 mt-md-0"),
@@ -232,11 +226,12 @@ def _edit_tab(selected: AdminDeal) -> Div:
                 Col(floating_field("Company", "company", selected.company, placeholder="Client company"), span=12, md=6, cls="mt-3 mt-md-0"),
                 cls="g-3 mt-3",
             ),
+            title="Client information",
+            description="",
+            divider=False,
             cls="admin-form-section",
         ),
-        # Project Brief
-        Div(
-            P("Project Brief", cls="admin-form-section-title"),
+        FormSection(
             Row(
                 Col(floating_field("Project Title", "project_title", selected.project_title, placeholder="Project title", required=True), span=12, md=7),
                 Col(floating_field("Service Type", "service_type", selected.service_type, placeholder="custom-saas, quick-build"), span=12, md=5, cls="mt-3 mt-md-0"),
@@ -247,11 +242,12 @@ def _edit_tab(selected: AdminDeal) -> Div:
                 toggle_pill_group("stage", _stage_options(), selected_value=selected.stage),
                 cls="admin-form-group mt-3",
             ),
+            title="Project brief",
+            description="",
+            divider=False,
             cls="admin-form-section",
         ),
-        # Document Settings
-        Div(
-            P("Document Settings", cls="admin-form-section-title"),
+        FormSection(
             Div(
                 Label("Document Type", cls="admin-form-label"),
                 toggle_pill_group(
@@ -298,11 +294,12 @@ def _edit_tab(selected: AdminDeal) -> Div:
                 ),
                 cls="g-3 mt-3",
             ),
+            title="Document settings",
+            description="",
+            divider=False,
             cls="admin-form-section",
         ),
-        # Financials
-        Div(
-            P("Financials", cls="admin-form-section-title"),
+        FormSection(
             textarea_field(
                 "Proposal / quote payment terms",
                 "payment_terms",
@@ -330,6 +327,9 @@ def _edit_tab(selected: AdminDeal) -> Div:
                 Col(floating_field("Deposit %", "deposit_percent", str(selected.deposit_percent), input_type="number", placeholder="50"), span=12, md=6, cls="mt-3 mt-md-0"),
                 cls="g-3 mt-1",
             ),
+            title="Financials and payment terms",
+            description="",
+            divider=False,
             cls="admin-form-section",
         ),
         # Document Sections
@@ -374,7 +374,7 @@ def deal_edit_page(*, deal_id: str = "", view: str = "edit") -> tuple:
     selected = get_deal_with_documents(deal_id) if deal_id else None
     if not selected:
         return (
-            *SEO(
+            *SEO(robots="noindex, nofollow",
                 title=f"{settings.app_name} | Deal Not Found",
                 description="Deal not found.",
                 url=f"{settings.base_url}/deals",
@@ -425,7 +425,7 @@ def deal_edit_page(*, deal_id: str = "", view: str = "edit") -> tuple:
     )
 
     return (
-        *SEO(
+        *SEO(robots="noindex, nofollow",
             title=f"{settings.app_name} | {selected.project_title} - Edit",
             description=f"Edit deal settings for {selected.project_title}",
             url=f"{settings.base_url}/deals/{deal_id}",

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import mimetypes
 import re
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -20,6 +21,13 @@ from app.infrastructure.supabase_client import service_role_is_configured
 
 
 BUCKET_NAME = "portfolio-media"
+
+
+@dataclass(frozen=True)
+class MediaListResult:
+    assets: tuple[AdminMediaAsset, ...] = ()
+    error: str = ""
+    configured: bool = True
 
 
 def _rest_headers(*, prefer: str | None = None) -> dict[str, str]:
@@ -94,19 +102,19 @@ def _asset_from_row(row: dict[str, object]) -> AdminMediaAsset:
     )
 
 
-def list_media_assets(*, kind: str = "all", search: str = "") -> tuple[AdminMediaAsset, ...]:
+def list_media_assets_result(*, kind: str = "all", search: str = "") -> MediaListResult:
     if not service_role_is_configured():
-        return ()
+        return MediaListResult(configured=False)
     try:
         rows = _rest_request(
             "GET",
             "media_assets",
             params={"select": "id,title,asset_kind,alt_text,public_url,storage_path,content_type,size_bytes,created_at", "order": "created_at.desc"},
         )
-    except (HTTPError, URLError, TimeoutError, ValueError):
-        return ()
+    except (HTTPError, URLError, TimeoutError, ValueError) as exc:
+        return MediaListResult(error=str(exc))
     if not isinstance(rows, list):
-        return ()
+        return MediaListResult(error="Supabase returned an unexpected media list response.")
     items = tuple(_asset_from_row(row) for row in rows)
     if kind != "all":
         items = tuple(item for item in items if item.kind == kind)
@@ -119,7 +127,12 @@ def list_media_assets(*, kind: str = "all", search: str = "") -> tuple[AdminMedi
             or query in item.alt_text.lower()
             or query in item.storage_path.lower()
         )
-    return items
+    return MediaListResult(assets=items)
+
+
+def list_media_assets(*, kind: str = "all", search: str = "") -> tuple[AdminMediaAsset, ...]:
+    """Compatibility accessor; use list_media_assets_result when rendering a list state."""
+    return list_media_assets_result(kind=kind, search=search).assets
 
 
 def get_media_asset(asset_id: str) -> AdminMediaAsset | None:
@@ -139,12 +152,13 @@ def get_media_asset(asset_id: str) -> AdminMediaAsset | None:
 
 
 def get_media_workspace_summary() -> MediaWorkspaceSummary:
-    items = list_media_assets()
+    listing = list_media_assets_result()
+    items = listing.assets
     return MediaWorkspaceSummary(
         total=len(items),
         images=sum(1 for item in items if item.kind == "image"),
         documents=sum(1 for item in items if item.kind == "document" or item.kind == "resume"),
-        source="Supabase" if service_role_is_configured() else "Local",
+        source="Supabase" if listing.configured and not listing.error else "Supabase error" if listing.error else "unavailable",
     )
 
 

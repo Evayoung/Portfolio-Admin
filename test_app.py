@@ -9,6 +9,7 @@ from pathlib import Path
 import sys
 
 from starlette.testclient import TestClient
+import pytest
 
 os.environ["SUPABASE_URL"] = ""
 os.environ["SUPABASE_ANON_KEY"] = ""
@@ -43,6 +44,10 @@ def sign_in() -> None:
         follow_redirects=False,
     )
     assert response.status_code == 303
+    import re
+    page = client.get("/")
+    token = re.search(r'<meta name="csrf-token" content="([^"]+)"', page.text).group(1)
+    client.headers["X-CSRF-Token"] = token
 
 
 def test_login_page_renders() -> None:
@@ -50,9 +55,169 @@ def test_login_page_renders() -> None:
     html = response.text
     assert response.status_code == 200
     assert "Sign In" in html
+    assert "Please sign in to access the dashboard." not in html
     assert "Login Email" in html
     assert "Password" in html
-    assert "Use the seeded admin credentials first" not in html
+    assert 'name="robots" content="noindex, nofollow"' in html
+
+
+def test_admin_service_worker_keeps_page_responses_network_only() -> None:
+    worker = client.get("/sw.js").text
+    assert "neo-admin-static-v5" in worker
+    assert "request.mode === \"navigate\"" in worker
+    assert "caches.match(OFFLINE_URL)" in worker
+    assert "if (url.pathname.startsWith(\"/assets/\"))" in worker
+    navigation_handler = worker.split('if (request.mode === "navigate")', 1)[1]
+    assert "cache.put" not in navigation_handler
+
+
+def test_admin_mutations_reject_cross_origin_requests() -> None:
+    sign_in()
+    import re
+    page = client.get("/")
+    token = re.search(r'<meta name="csrf-token" content="([^"]+)"', page.text).group(1)
+    response = client.post("/settings/save", headers={"Origin": "https://attacker.example", "X-CSRF-Token": token}, data={})
+    assert response.status_code == 403
+    assert "Cross-origin admin request rejected" in response.text
+
+
+def test_admin_mutations_require_session_csrf_token() -> None:
+    sign_in()
+    token = client.headers.pop("X-CSRF-Token")
+    response = client.post("/settings/save", data={})
+    client.headers["X-CSRF-Token"] = token
+    assert response.status_code == 403
+    assert "CSRF token" in response.text
+
+
+def test_native_form_csrf_token_is_accepted() -> None:
+    sign_in()
+    token = client.headers.pop("X-CSRF-Token")
+    response = client.post("/media/delete", data={"_csrf": token, "asset_id": ""})
+    client.headers["X-CSRF-Token"] = token
+    assert response.status_code == 200
+    assert "Choose an existing media asset" in response.text
+
+
+def test_resource_list_preserves_error_and_exact_total(monkeypatch) -> None:
+    from app.routes import resource
+
+    monkeypatch.setattr(resource, "_rest_request", lambda *args, **kwargs: ([{"id": "a"}], 61))
+    result = resource._list_rows("projects", page=3, search_col="title", search_q="A&B")
+    assert result.rows == [{"id": "a"}]
+    assert result.total == 61
+    assert not result.error
+
+    def fail(*args, **kwargs):
+        raise OSError("offline")
+
+    monkeypatch.setattr(resource, "_rest_request", fail)
+    failed = resource._list_rows("projects")
+    assert failed.rows == []
+    assert failed.error == "offline"
+
+
+def test_generic_resource_does_not_offer_writes_without_service_role() -> None:
+    sign_in()
+    response = client.get("/resource/blog_posts")
+    assert response.status_code == 200
+    assert "Admin write access is unavailable" in response.text
+    assert "New Blog Post" not in response.text
+
+
+def test_blog_save_success_offers_public_article_link(monkeypatch) -> None:
+    from app.domain.models import BlogSaveResult
+    from app.routes import blog
+
+    monkeypatch.setattr(
+        blog,
+        "save_blog_post",
+        lambda **kwargs: BlogSaveResult(success=True, tone="success", message="Saved", source="Supabase", slug="launch-story"),
+    )
+    sign_in()
+    response = client.post(
+        "/blog/save",
+        headers={"HX-Request": "true", "X-CSRF-Token": client.headers["X-CSRF-Token"]},
+        data={"slug": "launch-story", "title": "Launch", "published": "on"},
+    )
+    assert response.status_code == 200
+    assert "View Public Article" in response.text
+    assert "/blog/launch-story" in response.text
+
+
+def test_media_error_offers_retry_action(monkeypatch) -> None:
+    from app.infrastructure.media_repository import MediaListResult
+    from app.presentation.pages import media
+
+    monkeypatch.setattr(media, "list_media_assets_result", lambda **kwargs: MediaListResult(assets=(), configured=True, error="offline"))
+    sign_in()
+    response = client.get("/media?kind=image&search=logo%20%26%20mark")
+    assert response.status_code == 200
+    assert "Retry media list" in response.text
+    assert "/media?kind=image&amp;search=logo+%26+mark" in response.text
+
+
+def test_content_collection_result_separates_missing_config_and_query_failure(monkeypatch) -> None:
+    from app.infrastructure import website_content_repository as repository
+
+    monkeypatch.setattr(repository, "service_role_is_configured", lambda: False)
+    unavailable = repository.list_services_result()
+    assert not unavailable.configured
+    assert unavailable.items == ()
+    assert not unavailable.error
+
+    monkeypatch.setattr(repository, "service_role_is_configured", lambda: True)
+    monkeypatch.setattr(repository, "_request", lambda *args, **kwargs: (_ for _ in ()).throw(OSError("offline")))
+    failed = repository.list_services_result()
+    assert failed.configured
+    assert failed.error == "offline"
+
+
+def test_projects_and_blog_source_results_identify_local_and_failed_fallback(monkeypatch) -> None:
+    from app.infrastructure import blog_repository, project_repository
+
+    monkeypatch.setattr(project_repository, "service_role_is_configured", lambda: False)
+    _, project_source, project_error = project_repository.list_projects(include_source=True)
+    assert project_source == "local"
+    assert not project_error
+    monkeypatch.setattr(blog_repository, "service_role_is_configured", lambda: False)
+    _, blog_source, blog_error = blog_repository.list_blog_posts(include_source=True)
+    assert blog_source == "local"
+    assert not blog_error
+
+    monkeypatch.setattr(project_repository, "service_role_is_configured", lambda: True)
+    monkeypatch.setattr(project_repository, "_load_supabase_projects", lambda: ())
+    _, project_source, project_error = project_repository._load_projects(include_source=True)
+    assert project_source == "local_fallback"
+    assert "no project rows" in project_error
+
+    monkeypatch.setattr(project_repository, "service_role_is_configured", lambda: True)
+    monkeypatch.setattr(project_repository, "_load_supabase_projects", lambda: (_ for _ in ()).throw(OSError("offline")))
+    _, project_source, project_error = project_repository._load_projects(include_source=True)
+    assert project_source == "local_fallback"
+    assert project_error == "offline"
+
+
+def test_website_content_page_does_not_show_empty_library_when_source_is_down(monkeypatch) -> None:
+    from app.domain.models import ContentListResult
+    from app.presentation.pages import website_content
+
+    monkeypatch.setattr(website_content, "list_services_result", lambda: ContentListResult(configured=True, error="offline"))
+    sign_in()
+    response = client.get("/services")
+    assert response.status_code == 200
+    assert "Could not load services" in response.text
+    assert "No services have been added yet" not in response.text
+
+
+def test_settings_fallback_retains_source_failure(monkeypatch) -> None:
+    from app.infrastructure import settings_repository
+
+    monkeypatch.setattr(settings_repository, "service_role_is_configured", lambda: True)
+    monkeypatch.setattr(settings_repository, "_rest_request", lambda *args, **kwargs: (_ for _ in ()).throw(OSError("offline")))
+    result = settings_repository.get_site_profile()
+    assert result.source == "local_fallback"
+    assert result.source_error == "offline"
 
 
 def test_core_routes_render() -> None:
@@ -70,6 +235,8 @@ def test_overview_contains_admin_shell_markers() -> None:
     assert "Overview" in html
     assert "Content Modules" in html
     assert 'class="admin-sidebar' in html
+    assert "admin-page-header" in html
+    assert 'class="h2 mb-1"' in html
     assert 'id="admin-bottom-nav"' in html
     assert 'data-bs-target="#adminMobileDrawer"' in html
     assert "Published Projects" in html
@@ -103,15 +270,21 @@ def test_projects_workspace_can_open_blank_create_mode() -> None:
     html = response.text
     assert response.status_code == 200
     assert "Create New Project" in html
-    assert "Open Media Library" in html
+    assert "Open Media Library" not in html
+    assert "Choose an image from Media" in html
+    assert 'id="project-image-file-input"' in html
     assert "Save Project" in html
+    assert 'data-write-enabled="false"' in html
+    assert "<fieldset disabled" in html
+    assert "Preview only" in html
 
 
 def test_project_save_response_links_to_saved_record_when_success() -> None:
     from app.presentation.pages.projects import project_save_status_fragment
 
-    html = str(project_save_status_fragment("Project saved", "Saved.", tone="success", slug="demo-project"))
+    html = str(project_save_status_fragment("Project saved", "Saved.", tone="success", slug="demo-project", published=True))
     assert "/projects/edit?slug=demo-project" in html or "demo-project" in html
+    assert "View Public Project" in html
     assert "Create Another" in html
 
 
@@ -133,6 +306,53 @@ def test_blog_workspace_can_open_blank_create_mode() -> None:
     assert "Create New Article" in html
     assert "Save Post" in html
     assert "Open Media Library" in html
+    assert 'data-write-enabled="false"' in html
+    assert "<fieldset disabled" in html
+    assert "Preview only" in html
+    assert 'contenteditable="false"' in html
+
+
+def test_blog_writer_has_accessible_formatting_and_sandboxed_draft_preview() -> None:
+    sign_in()
+    response = client.get("/blog/edit?new=1")
+    html = response.text
+    assert 'data-blog-content-editor="true"' in html
+    assert 'aria-label="Article body"' in html
+    assert "Preview Draft" in html
+    assert 'sandbox=""' in html
+
+
+def test_blog_html_sanitizer_keeps_formatting_and_strips_executable_markup() -> None:
+    from app.infrastructure.blog_repository import sanitize_blog_html
+
+    cleaned = sanitize_blog_html('<h2>Safe</h2><p onclick="bad()">Body <strong>text</strong><script>alert(1)</script></p><a href="javascript:alert(2)">link</a>')
+    assert "<h2>Safe</h2>" in cleaned
+    assert "<strong>text</strong>" in cleaned
+    assert "script" not in cleaned
+    assert "onclick" not in cleaned
+    assert "javascript:" not in cleaned
+
+
+def test_content_editors_enable_controls_when_live_writes_are_configured(monkeypatch) -> None:
+    from app.presentation.pages import blog_admin, projects
+
+    monkeypatch.setattr(projects, "service_role_is_configured", lambda: True)
+    monkeypatch.setattr(blog_admin, "service_role_is_configured", lambda: True)
+    project_html = str(projects._editor_form(None, category="all", featured_only=False, search=""))
+    blog_html = str(blog_admin._editor_form(None, category="all", search=""))
+
+    assert 'data-write-enabled="true"' in project_html
+    assert "<fieldset" in project_html and "<fieldset disabled" not in project_html
+    assert "Save Project" in project_html
+    assert "Live sync enabled" in project_html
+    assert "Project details" in project_html
+    assert "Public story and media" in project_html
+    assert "Visibility" in project_html
+    assert "faststrap-form-section" in project_html
+    assert 'data-write-enabled="true"' in blog_html
+    assert "<fieldset" in blog_html and "<fieldset disabled" not in blog_html
+    assert "Save Post" in blog_html
+    assert "Live sync enabled" in blog_html
 
 
 def test_ai_assistant_route_reports_missing_provider_without_server_error() -> None:
@@ -180,6 +400,24 @@ def test_cv_edit_page_renders_editor_shell() -> None:
     assert "Edit CV" in html
     assert "Save CV Profile" in html
     assert "Back to CV Preview" in html
+    assert "Profile and contact" in html
+    assert "Professional summary" in html
+    assert "Manage CV sections" in html
+    assert "faststrap-form-section" in html
+
+
+def test_cv_edit_page_explains_when_cv_lists_are_fallback_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.infrastructure.cv_repository import CvListResult
+    from app.presentation.pages import cv_admin
+
+    monkeypatch.setattr(cv_admin, "list_work_history_result", lambda: CvListResult(items=(), configured=True, error="Connection timed out"))
+    monkeypatch.setattr(cv_admin, "list_core_skills_result", lambda: CvListResult(items=(), configured=True, error="Connection timed out"))
+    sign_in()
+    response = client.get("/cv/edit")
+
+    assert response.status_code == 200
+    assert "CV data fallback" in response.text
+    assert "Connection timed out" in response.text
 
 
 def test_submissions_workspace_renders_real_inbox_shell() -> None:
@@ -204,6 +442,85 @@ def test_submission_detail_page_renders_record_shell() -> None:
     assert "Inquiry Message" in html or "Sender Contact" in html or "No submission found" in html
 
 
+def test_opening_new_submission_detail_does_not_change_its_status(monkeypatch) -> None:
+    from app.domain.models import AdminSubmission, SubmissionWorkspaceSummary
+    from app.presentation.pages import submissions as submissions_page
+
+    item = AdminSubmission(
+        entry_id="audit-submission",
+        kind="contact",
+        name="Audit User",
+        email="audit@example.com",
+        phone="",
+        subject="Read-only detail check",
+        service="",
+        budget="",
+        timeline="",
+        message="Opening the detail view must not update this record.",
+        status="new",
+        notes="",
+        created_at="2026-12-01T12:00:00Z",
+        source="test",
+    )
+
+    monkeypatch.setattr(submissions_page, "list_submissions", lambda **_kwargs: (item,))
+    monkeypatch.setattr(submissions_page, "get_submission", lambda *_args, **_kwargs: item)
+    monkeypatch.setattr(
+        submissions_page,
+        "get_submission_workspace_summary",
+        lambda: SubmissionWorkspaceSummary(1, 1, 0, 1, "Test", "Test record."),
+    )
+
+    def fail_if_updated(**_kwargs):
+        raise AssertionError("A detail-page GET must not update a submission.")
+
+    monkeypatch.setattr(submissions_page, "update_submission", fail_if_updated, raising=False)
+
+    sign_in()
+    response = client.get("/submissions/detail?entry_id=audit-submission&kind=contact")
+
+    assert response.status_code == 200
+    assert "Read-only detail check" in response.text
+    assert "faststrap-key-value-list" in response.text
+    assert 'value="new"' in response.text
+    assert "Update Submission &amp; Save Notes" in response.text
+
+
+def test_submission_detail_links_to_raw_record_as_secondary_data_view(monkeypatch) -> None:
+    from app.domain.models import AdminSubmission, SubmissionWorkspaceSummary
+    from app.presentation.pages import submissions as submissions_page
+
+    item = AdminSubmission(
+        entry_id="raw-contact-123", kind="contact", name="Raw View User", email="raw@example.com",
+        phone="", subject="Question", service="", budget="", timeline="", message="Inspect me",
+        status="new", notes="", created_at="2026-12-01", source="test",
+    )
+    monkeypatch.setattr(submissions_page, "list_submissions", lambda **_kwargs: (item,))
+    monkeypatch.setattr(submissions_page, "get_submission", lambda *_args, **_kwargs: item)
+    monkeypatch.setattr(
+        submissions_page,
+        "get_submission_workspace_summary",
+        lambda: SubmissionWorkspaceSummary(1, 1, 0, 1, "Test", "Test data."),
+    )
+    sign_in()
+    response = client.get("/submissions/detail?entry_id=raw-contact-123&kind=contact")
+    assert response.status_code == 200
+    assert "Open raw record details" in response.text
+    assert 'href="/resource/contact_submissions/raw-contact-123"' in response.text
+
+
+def test_raw_resource_destinations_are_not_primary_sidebar_navigation() -> None:
+    from fasthtml.common import to_xml
+    from app.presentation.shell import admin_mobile_drawer, admin_sidebar
+
+    for rendered in (to_xml(admin_sidebar()), to_xml(admin_mobile_drawer())):
+        assert "/resource/blog_posts" not in rendered
+        assert "/resource/contact_submissions" not in rendered
+        assert "/resource/booking_requests" not in rendered
+        assert "/blog" in rendered
+        assert "/submissions" in rendered
+
+
 def test_submission_delete_route() -> None:
     sign_in()
     response = client.delete("/submissions/delete?entry_id=test-123&kind=contact")
@@ -213,22 +530,106 @@ def test_submission_delete_route() -> None:
 
 
 
-def test_deals_workspace_can_prefill_from_submission_query() -> None:
+def test_deals_workspace_can_prefill_from_submission_query(monkeypatch) -> None:
+    from app.domain.models import AdminSubmission
+    from app.routes import deals as deal_routes
+
+    submission = AdminSubmission(
+        entry_id="contact-convert-123", kind="contact", name="Amina Bello",
+        email="amina@example.com", phone="+2348000000100", subject="Brand refresh",
+        service="Design", budget="₦500,000", timeline="4 weeks", message="Please help with our launch.",
+        status="new", notes="", created_at="2026-12-01", source="test",
+    )
+    monkeypatch.setattr(deal_routes, "get_submission", lambda *_args, **_kwargs: submission)
     sign_in()
-    inbox = client.get("/submissions/detail")
-    html = inbox.text
-    if "Convert to Deal" not in html:
-        return
-    marker = '/deals?from_submission='
-    start = html.find(marker)
-    assert start != -1
-    end = html.find('"', start)
-    href = html[start:end]
-    response = client.get(href)
+    response = client.get("/deals?from_submission=contact-convert-123&from_kind=contact")
     detail = response.text
     assert response.status_code == 200
-    assert "Deals Workspace" in detail
-    assert "New client pipeline record" in detail or "Selected deal" in detail
+    assert 'name="source_submission_id" value="contact-convert-123"' in detail
+    assert 'name="source_submission_kind" value="contact"' in detail
+    assert 'name="client_name" placeholder="Client or contact name" value="Amina Bello"' in detail
+    assert "Please help with our launch." in detail
+    assert "inquiry stays in your inbox" in detail
+
+
+def test_quick_document_conversion_persists_source_inquiry_link(monkeypatch) -> None:
+    from app.domain.models import DealSaveResult
+    from app.infrastructure import deal_repository
+
+    calls = []
+
+    def fake_save_deal_document(**kwargs):
+        calls.append(kwargs)
+        return DealSaveResult(True, "success", "Created.", "Supabase", deal_id="deal-converted")
+
+    monkeypatch.setattr(deal_repository, "save_deal_document", fake_save_deal_document)
+    result = deal_repository.save_quick_document(
+        client_name="Amina Bello", client_email="amina@example.com", client_phone="", company="",
+        project_title="Brand refresh", document_kind="proposal", document_status="draft",
+        document_title="Brand refresh Proposal", summary="Please help with our launch.", line_items="",
+        payment_terms="", payment_account_id="", amount_ngn="0", deposit_percent="100",
+        valid_until="", due_date="", source_submission_id="contact-convert-123",
+        source_submission_kind="contact",
+    )
+
+    assert result.success is True
+    assert len(calls) == 1
+    assert calls[0]["source_submission_id"] == "contact-convert-123"
+    assert calls[0]["source_submission_kind"] == "contact"
+
+
+def test_deal_save_route_forwards_source_inquiry_link(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.domain.models import DealSaveResult
+    from app.routes import deals as deal_routes
+
+    calls: list[dict] = []
+    def fake_save_deal_document(**kwargs):
+        calls.append(kwargs)
+        return DealSaveResult(True, "success", "Created.", "Supabase", deal_id="deal-converted")
+
+    monkeypatch.setattr(deal_routes, "save_deal_document", fake_save_deal_document)
+    sign_in()
+    response = client.post("/deals/save", data={
+        "client_name": "Amina Bello", "client_email": "amina@example.com",
+        "project_title": "Brand refresh", "stage": "proposal",
+        "document_kind": "proposal", "document_status": "draft",
+        "document_title": "Brand refresh Proposal", "source_submission_id": "contact-convert-123",
+        "source_submission_kind": "contact",
+    }, headers={"HX-Request": "true"})
+
+    assert response.status_code == 200
+    assert calls[0]["source_submission_id"] == "contact-convert-123"
+    assert calls[0]["source_submission_kind"] == "contact"
+
+
+def test_quick_document_rejects_invalid_source_submission_type(monkeypatch) -> None:
+    from app.domain.models import DealSaveResult
+    from app.infrastructure import deal_repository
+
+    monkeypatch.setattr(deal_repository, "save_deal_document", lambda **_kwargs: pytest.fail("invalid source must be rejected before save"))
+    result = deal_repository.save_quick_document(
+        client_name="Amina Bello", client_email="amina@example.com", client_phone="", company="",
+        project_title="Brand refresh", document_kind="proposal", document_status="draft",
+        document_title="Brand refresh Proposal", summary="Please help with our launch.", line_items="",
+        payment_terms="", payment_account_id="", amount_ngn="0", deposit_percent="100",
+        valid_until="", due_date="", source_submission_id="contact-convert-123",
+        source_submission_kind="other",
+    )
+    assert result.success is False
+    assert result.deal_id is None
+    assert "valid source inquiry type" in result.message
+
+
+def test_deal_workspace_shows_return_link_to_source_submission(monkeypatch) -> None:
+    from dataclasses import replace
+    from app.presentation.pages import deals as deals_page
+
+    existing = deals_page.list_deals()[0]
+    linked = replace(existing, source_entry_id="booking-source-9", source_kind="booking")
+    monkeypatch.setattr(deals_page, "list_deals", lambda **_kwargs: (linked,))
+    html = str(deals_page.deals_workspace_page(deal_id=linked.deal_id))
+    assert 'href="/submissions/detail?entry_id=booking-source-9&amp;kind=booking"' in html
+    assert "Return to source inquiry" in html
 
 
 def test_media_workspace_renders_library_shell() -> None:
@@ -522,6 +923,84 @@ def test_public_document_route_is_accessible_without_login() -> None:
     assert "Download PDF" in html
 
 
+def test_document_view_tracking_uses_post_instead_of_read_route(monkeypatch) -> None:
+    from app.routes import documents
+
+    viewed = []
+    monkeypatch.setattr(documents, "record_document_view", lambda document_id: viewed.append(document_id))
+    response = client.get("/documents/farmtech-proposal-demo", follow_redirects=False)
+    assert response.status_code == 200
+    assert viewed == []
+    tracked = client.post("/documents/farmtech-proposal-demo/view")
+    assert tracked.status_code == 204
+    assert viewed
+
+
+def test_document_expiry_uses_end_of_validity_date(monkeypatch) -> None:
+    from datetime import date as RealDate
+    from types import SimpleNamespace
+    from app.infrastructure import deal_repository
+
+    class Today(RealDate):
+        @classmethod
+        def today(cls):
+            return cls(2026, 12, 1)
+
+    monkeypatch.setattr(deal_repository, "date", Today)
+    assert deal_repository._document_is_expired(SimpleNamespace(valid_until="2026-11-30"))
+    assert not deal_repository._document_is_expired(SimpleNamespace(valid_until="2026-12-01"))
+    assert not deal_repository._document_is_expired(SimpleNamespace(valid_until="2026-12-02"))
+
+
+def test_document_decision_retries_do_not_create_duplicate_response(monkeypatch) -> None:
+    from types import SimpleNamespace
+    from app.domain.models import ClientDocumentResponse, DealDocument
+    from app.infrastructure import deal_repository
+
+    document = DealDocument(
+        document_id="doc-1", kind="proposal", status="sent", title="Proposal",
+        document_number="P-1", public_token="token-1", payment_account_id="",
+        total_amount=100, valid_until="2099-12-31", due_date="", updated_at="",
+    )
+    monkeypatch.setattr(deal_repository, "get_document_by_token", lambda token: (SimpleNamespace(deal_id="deal-1", project_title="Project"), document))
+    monkeypatch.setattr(deal_repository, "service_role_is_configured", lambda: True)
+    monkeypatch.setattr(deal_repository, "list_document_responses", lambda document_id: (ClientDocumentResponse("r-1", "accepted", "", "Client", ""),))
+    monkeypatch.setattr(deal_repository, "_rest_request", lambda *args, **kwargs: pytest.fail("duplicate response must not be written"))
+
+    success, tone, message = deal_repository.save_document_response(
+        token="token-1", action="accepted", responder_name="Client",
+        responder_email="client@example.com", comment="Approved",
+    )
+    assert not success
+    assert tone == "info"
+    assert "already been recorded" in message
+
+
+def test_document_response_validates_client_identity_and_comment_length(monkeypatch) -> None:
+    from types import SimpleNamespace
+    from app.domain.models import DealDocument
+    from app.infrastructure import deal_repository
+
+    deal = SimpleNamespace(deal_id="d-1", project_title="Test", source="supabase")
+    document = DealDocument(document_id="doc-1", kind="proposal", status="sent", title="Proposal", document_number="", public_token="token", payment_account_id="", total_amount=1, valid_until="", due_date="", updated_at="")
+    monkeypatch.setattr(deal_repository, "get_document_by_token", lambda token: (deal, document))
+    monkeypatch.setattr(deal_repository, "_document_is_expired", lambda doc: False)
+    monkeypatch.setattr(deal_repository, "service_role_is_configured", lambda: True)
+    assert deal_repository.save_document_response(token="token", action="accepted", responder_name="", responder_email="a@example.com", comment="")[0] is False
+    assert deal_repository.save_document_response(token="token", action="commented", responder_name="Client", responder_email="invalid", comment="")[0] is False
+    assert deal_repository.save_document_response(token="token", action="commented", responder_name="Client", responder_email="a@example.com", comment="x" * 4001)[0] is False
+
+
+def test_public_feedback_validates_name_and_email_before_write(monkeypatch) -> None:
+    from app.infrastructure import project_feedback_repository as feedback
+
+    monkeypatch.setattr(feedback, "get_feedback_by_token", lambda token: {"id": "f-1", "deal_id": "d-1", "submitted_at": None})
+    monkeypatch.setattr(feedback, "service_role_is_configured", lambda: True)
+    monkeypatch.setattr(feedback, "_request", lambda *args, **kwargs: pytest.fail("invalid identity must not write"))
+    assert not feedback.submit_project_feedback(token="t", reviewer_name="", reviewer_email="client@example.com", rating="5", comments="Good", testimonial_consent=False, testimonial_quote="")[0]
+    assert not feedback.submit_project_feedback(token="t", reviewer_name="Client", reviewer_email="invalid", rating="5", comments="Good", testimonial_consent=False, testimonial_quote="")[0]
+
+
 def test_public_invoice_route_shows_payment_account_actions() -> None:
     response = client.get("/documents/olivette-invoice-demo", follow_redirects=False)
     html = response.text
@@ -679,6 +1158,9 @@ def test_pwa_assets_are_exposed() -> None:
     assert home.status_code == 200
     assert 'rel="manifest"' in home.text
     assert "Install App" in home.text
+    assert 'class="admin-skip-link"' in home.text
+    assert 'href="#main-content"' in home.text
+    assert 'id="main-content"' in home.text
 
     assert manifest.status_code == 200
     manifest_json = manifest.json()
@@ -691,7 +1173,8 @@ def test_pwa_assets_are_exposed() -> None:
 
     assert worker.status_code == 200
     assert "CACHE_NAME" in worker.text
-    assert "neo-admin-shell-v3" in worker.text
+    assert "neo-admin-static-v5" in worker.text
+    assert '"/offline"' in worker.text
 
 
 def test_pwa_routes_are_publicly_accessible() -> None:
@@ -768,6 +1251,8 @@ def test_logout_clears_session() -> None:
     """Logout should clear the session and redirect to login."""
     sign_in()
     response = client.get("/logout", follow_redirects=False)
+    assert response.status_code == 405
+    response = client.post("/logout", follow_redirects=False)
     assert response.status_code == 303
     assert "/login" in response.headers["location"]
 

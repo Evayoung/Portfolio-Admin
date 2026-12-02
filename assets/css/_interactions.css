@@ -310,7 +310,7 @@ a.htmx-request .admin-nav-spinner,
   background: transparent;
   border: 1px solid transparent;
   text-decoration: none;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
   cursor: pointer;
 }
 
@@ -356,7 +356,7 @@ a.htmx-request .admin-nav-spinner,
   background: transparent;
   border: 1px solid transparent;
   text-decoration: none;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
   cursor: pointer;
 }
 

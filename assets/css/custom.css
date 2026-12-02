@@ -5,13 +5,67 @@
 
 @import url("_brand.css");
 @import url("_typography.css");
-@import url("_layout.css");
-@import url("_surfaces.css");
+@import url("_layout.css?v=20261202f");
+@import url("_surfaces.css?v=20261202f");
 @import url("_interactions.css");
 
 /* ── Add any project-specific overrides below this line ── */
 
 /* ── Breadcrumb navigation ──────────────────────────── */
+.admin-skip-link {
+  position: fixed;
+  z-index: 2000;
+  top: 0.75rem;
+  left: 0.75rem;
+  padding: 0.7rem 1rem;
+  color: #06131f;
+  background: #62d3f2;
+  border-radius: 0.5rem;
+  transform: translateY(-160%);
+}
+
+.admin-skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.admin-blog-content-editor {
+  color: var(--admin-text, #edf5ff);
+  line-height: 1.7;
+  white-space: normal;
+}
+
+.admin-blog-content-editor:focus {
+  outline: 2px solid rgba(45, 184, 232, 0.55);
+  outline-offset: 1px;
+}
+
+.admin-blog-content-editor > :first-child {
+  margin-top: 0;
+}
+
+.admin-blog-content-editor a {
+  color: var(--admin-cyan, #38c5e8);
+}
+
+.admin-blog-content-editor blockquote {
+  border-left: 3px solid var(--admin-cyan, #38c5e8);
+  padding-left: 1rem;
+  color: var(--admin-muted, #9aafc5);
+}
+
 .admin-breadcrumb {
   display: flex;
   align-items: center;

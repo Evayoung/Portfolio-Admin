@@ -2,97 +2,45 @@
 
 from __future__ import annotations
 
-import secrets as _secrets
 import time as _time
 
-from fasthtml.common import A, Aside, Button, Div, Footer, H1, Li, Main, Meta, Nav, P, Small, Span, Ul
-from faststrap import BottomNav, BottomNavItem, Container, Drawer, Icon, Modal, SidebarNavbar, SidebarNavItem, Spinner
+from fasthtml.common import A, Aside, Button, Div, Footer, Li, Main, Meta, Nav, P, Small, Span, Ul
+from faststrap import BottomNav, BottomNavItem, Container, Drawer, Icon, Modal, PageHeader, SidebarNavbar, SidebarNavItem, Spinner
 from faststrap.components.feedback.confirm import ConfirmDialog
-from faststrap.components.feedback.modern_toast import ModernToastStack
+from faststrap.components.feedback.modern_toast import ModernToastStack, ToastPlacement
 
 from app.config import settings
 from app.infrastructure.settings_repository import get_site_profile
-
-_page_csrf_tokens: list[str] = []
-
-
-def _get_csrf_token() -> str:
-    """Generate a per-render CSRF token for HTMX header injection.
-
-    The actual session-based validation happens in route handlers.
-    This token is embedded in a <meta> tag so admin.js can send it
-    as an HTMX header on every request.
-    """
-    token = _secrets.token_hex(32)
-    _page_csrf_tokens.append(token)
-    if len(_page_csrf_tokens) > 100:
-        _page_csrf_tokens.pop(0)
-    return token
+from app.security import csrf_token_context
 
 
-NAV_ITEMS = (
-    ("Overview", "/", "grid"),
-    ("Projects", "/projects", "kanban"),
-    ("Blog", "/blog", "journal-richtext"),
-    ("CV", "/cv", "file-earmark-person"),
-    ("Home Page", "/website-content", "window-stack"),
-    ("Services", "/services", "briefcase-fill"),
-    ("Pricing", "/pricing", "tags"),
-    ("Testimonials", "/testimonials", "chat-quote"),
-    ("Submissions", "/submissions", "inbox"),
-    ("Deals", "/deals", "briefcase"),
-    ("AI Assistant", "/ai-assistant", "robot"),
-    ("Media", "/media", "images"),
-    ("Settings", "/settings", "sliders"),
+NAV_REGISTRY = (
+    {"label": "Overview", "href": "/", "icon": "grid", "group": "", "bottom": True},
+    {"label": "Projects", "href": "/projects", "icon": "kanban", "group": "Content", "bottom": True},
+    {"label": "Blog", "href": "/blog", "icon": "journal-richtext", "group": "Content", "bottom": False},
+    {"label": "CV", "href": "/cv", "icon": "file-earmark-person", "group": "Content", "bottom": False},
+    {"label": "Home Page", "href": "/website-content", "icon": "window-stack", "group": "Content", "bottom": False},
+    {"label": "Services", "href": "/services", "icon": "briefcase-fill", "group": "Content", "bottom": False},
+    {"label": "Pricing", "href": "/pricing", "icon": "tags", "group": "Content", "bottom": False},
+    {"label": "Testimonials", "href": "/testimonials", "icon": "chat-quote", "group": "Content", "bottom": False},
+    {"label": "Submissions", "href": "/submissions", "icon": "inbox", "group": "Business", "bottom": True},
+    {"label": "Deals", "href": "/deals", "icon": "briefcase", "group": "Business", "bottom": True},
+    {"label": "Project Feedback", "href": "/feedback", "icon": "star-half", "group": "Business", "bottom": False},
+    {"label": "AI Assistant", "href": "/ai-assistant", "icon": "robot", "group": "Tools", "bottom": False},
+    {"label": "Media", "href": "/media", "icon": "images", "group": "Tools", "bottom": False},
+    {"label": "Settings", "href": "/settings", "icon": "sliders", "group": "Tools", "bottom": False},
 )
 
-# Grouped sidebar navigation — each group has a label and list of (label, href, icon) tuples.
-# "Overview" stays at the top as a standalone link outside any group.
-NAV_GROUPS = (
+NAV_ITEMS = tuple((item["label"], item["href"], item["icon"]) for item in NAV_REGISTRY)
+NAV_GROUPS = tuple(
     {
-        "label": "Content",
-        "items": [
-            ("Projects", "/projects", "kanban"),
-            ("Blog", "/blog", "journal-richtext"),
-            ("CV", "/cv", "file-earmark-person"),
-            ("Home Page", "/website-content", "window-stack"),
-            ("Services", "/services", "briefcase-fill"),
-            ("Pricing", "/pricing", "tags"),
-            ("Testimonials", "/testimonials", "chat-quote"),
-        ],
-    },
-    {
-        "label": "Business",
-        "items": [
-            ("Submissions", "/submissions", "inbox"),
-            ("Deals", "/deals", "briefcase"),
-            ("Project Feedback", "/feedback", "star-half"),
-        ],
-    },
-    {
-        "label": "Tools",
-        "items": [
-            ("AI Assistant", "/ai-assistant", "robot"),
-            ("Media", "/media", "images"),
-            ("Settings", "/settings", "sliders"),
-        ],
-    },
-    {
-        "label": "Data",
-        "items": [
-            ("Blog Posts", "/resource/blog_posts", "journal-richtext"),
-            ("Contacts", "/resource/contact_submissions", "envelope-paper"),
-            ("Bookings", "/resource/booking_requests", "calendar-check"),
-        ],
-    },
+        "label": group,
+        "items": tuple((item["label"], item["href"], item["icon"]) for item in NAV_REGISTRY if item["group"] == group),
+    }
+    for group in ("Content", "Business", "Tools")
 )
-
-BOTTOM_NAV_ITEMS = (
-    ("Overview", "/", "grid"),
-    ("Projects", "/projects", "kanban"),
-    ("Submissions", "/submissions", "inbox"),
-    ("Deals", "/deals", "briefcase"),
-    ("Settings", "/settings", "sliders"),
+BOTTOM_NAV_ITEMS = tuple(
+    (item["label"], item["href"], item["icon"]) for item in NAV_REGISTRY if item["bottom"]
 )
 
 
@@ -494,7 +442,7 @@ def _sign_out_confirm_dialog() -> Div:
         title="Sign Out",
         variant="danger",
         dialog_id="sign-out-confirm-modal",
-        hx_confirm_method="get",
+        hx_confirm_method="post",
         hx_confirm_url="/logout",
     )
 
@@ -505,6 +453,8 @@ def page_frame(*children, current: str = "/", title: str = "Overview", show_brea
     session_expires = int(_time.time()) + (8 * 3600)  # 8-hour rolling window
     breadcrumbs = _build_breadcrumbs(current, title, profile) if show_breadcrumbs else ""
     return (
+        A("Skip to content", href="#main-content", cls="admin-skip-link"),
+        Meta(name="csrf-token", content=csrf_token_context.get()),
         Meta(name="session-expires-at", content=str(session_expires)),
         admin_mobile_header(current, title, profile),
         Div(
@@ -513,10 +463,7 @@ def page_frame(*children, current: str = "/", title: str = "Overview", show_brea
                 Div(
                     Container(
                         breadcrumbs,
-                        Div(
-                            H1(title, cls="admin-page-title"),
-                            cls="admin-page-header",
-                        ),
+                        PageHeader(title, cls="admin-page-header"),
                         *children,
                         cls="admin-shell",
                     ),
@@ -536,6 +483,8 @@ def page_frame(*children, current: str = "/", title: str = "Overview", show_brea
                     cls="admin-content-wrap",
                 ),
                 cls="admin-app",
+                id="main-content",
+                tabindex="-1",
             ),
             cls="admin-layout",
         ),
@@ -544,7 +493,7 @@ def page_frame(*children, current: str = "/", title: str = "Overview", show_brea
         admin_install_drawer(profile),
         admin_shortcuts_modal(),
         _sign_out_confirm_dialog(),
-        ModernToastStack(position="top-end", gap=2, id="toast-container"),
+        ModernToastStack(placement=ToastPlacement(position="top-right"), gap=2, id="toast-container"),
         # Global HTMX loading bar — shows at the top during any request
         Div(cls="admin-loading-bar", id="admin-loading-bar"),
     )
