@@ -518,7 +518,7 @@ def projects_page(*, category: str = "all", featured: str = "0", search: str = "
                 cls="d-flex justify-content-between align-items-center gap-2 mb-2",
             ),
             status_alert("Local portfolio seed data", "These records are local examples; saving is disabled until Supabase write access is configured.", "warning") if source == "local" else "",
-            status_alert("Live data unavailable; showing local examples", f"The Supabase project list could not be loaded. {source_error}", "danger") if source == "local_fallback" else "",
+            status_alert("Supabase project data unavailable", source_error or "Project records could not be loaded.", "warning" if source == "supabase_unavailable" else "danger") if source in {"supabase_unavailable", "supabase_error"} else "",
             Div(*project_rows, cls="admin-workspace-list") if project_rows else EmptyState(
                 icon="kanban",
                 title="No projects match this view",

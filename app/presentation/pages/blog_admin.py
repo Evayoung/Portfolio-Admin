@@ -417,7 +417,7 @@ def blog_workspace_page(*, category: str = "all", search: str = "", slug: str = 
                 cls="d-flex justify-content-between align-items-center gap-2 mb-2",
             ),
             status_alert("Local portfolio seed data", "These articles are local examples; saving is disabled until Supabase write access is configured.", "warning") if source == "local" else "",
-            status_alert("Live data unavailable; showing local examples", f"The Supabase article list could not be loaded. {source_error}", "danger") if source == "local_fallback" else "",
+            status_alert("Supabase article data unavailable", source_error or "Article records could not be loaded.", "warning" if source == "supabase_unavailable" else "danger") if source in {"supabase_unavailable", "supabase_error"} else "",
             Div(*post_rows, cls="admin-workspace-list") if post_rows else EmptyState(
                 icon="journal-richtext",
                 title="No articles match this view",

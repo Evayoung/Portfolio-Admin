@@ -2,13 +2,8 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
-import logging
 from datetime import datetime, timezone
-from functools import lru_cache
-from pathlib import Path
-import sys
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
@@ -17,8 +12,6 @@ from app.config import settings
 from app.domain.models import AdminProject, ProjectSaveResult, ProjectWorkspaceSummary
 from app.infrastructure.supabase_client import service_role_is_configured
 
-logger = logging.getLogger(__name__)
-
 DEFAULT_PROJECT_CATEGORIES: tuple[tuple[str, str], ...] = (
     ("ai-ml", "AI / ML"),
     ("web-app", "Web App"),
@@ -26,47 +19,6 @@ DEFAULT_PROJECT_CATEGORIES: tuple[tuple[str, str], ...] = (
     ("automation", "Automation"),
     ("portfolio", "Portfolio"),
 )
-
-
-@lru_cache(maxsize=1)
-def _neoportfolio_projects() -> tuple:
-    content_path = Path(__file__).resolve().parents[3] / "neoportfolio" / "content.py"
-    if not content_path.exists():
-        logger.info("Local NeoPortfolio content module not found at %s", content_path)
-        return ()
-    spec = importlib.util.spec_from_file_location("neoportfolio_content_admin_seed", content_path)
-    if not spec or not spec.loader:
-        logger.warning("Could not load local NeoPortfolio content module spec from %s", content_path)
-        return ()
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    try:
-        spec.loader.exec_module(module)
-    except Exception as exc:  # noqa: BLE001 - local seed content should not break admin rendering
-        logger.warning("Could not import local NeoPortfolio content module: %s", exc)
-        return ()
-    return tuple(getattr(module, "PROJECTS", ()) or ())
-
-
-def _project_from_local(item) -> AdminProject:
-    return AdminProject(
-        slug=item.slug,
-        title=item.title,
-        category=item.category,
-        summary=item.summary,
-        narrative=item.narrative,
-        tech=item.tech,
-        image=item.image,
-        complexity=item.complexity,
-        satisfaction=item.satisfaction,
-        featured=item.featured,
-        published=True,
-        source="local",
-    )
-
-
-def _load_local_projects() -> tuple[AdminProject, ...]:
-    return tuple(_project_from_local(item) for item in _neoportfolio_projects())
 
 
 def _rest_headers(*, use_service_role: bool = False, prefer: str | None = None) -> dict[str, str]:
@@ -143,17 +95,11 @@ def _load_projects(*, include_source: bool = False):
     if service_role_is_configured():
         try:
             items = _load_supabase_projects()
-            if not items:
-                items = _load_local_projects()
-                source = "local_fallback"
-                error = "Supabase returned no project rows; showing local seed examples." if service_role_is_configured() else ""
-                return (items, source, error) if include_source else items
             return (items, "supabase", "") if include_source else items
         except Exception as exc:
-            items = _load_local_projects()
-            return (items, "local_fallback", str(exc)) if include_source else items
-    items = _load_local_projects()
-    return (items, "local", "") if include_source else items
+            return ((), "supabase_error", str(exc)) if include_source else ()
+    error = "Supabase service-role access is not configured."
+    return ((), "supabase_unavailable", error) if include_source else ()
 
 
 def list_projects(*, category: str = "all", featured_only: bool = False, search: str = "", include_source: bool = False):

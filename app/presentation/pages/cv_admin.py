@@ -652,7 +652,7 @@ def cv_preview_page() -> tuple:
             url=f"{settings.base_url}/cv",
         ),
         *page_frame(
-            status_alert("Local CV seed data", "Showing bundled CV examples; Supabase admin access is not configured.", "warning") if not work_result.configured or not skills_result.configured else "",
+            status_alert("Supabase CV data unavailable", "CV sections are empty until Supabase admin access is restored.", "warning") if not work_result.configured or not skills_result.configured else "",
             status_alert("CV data fallback", f"Supabase CV data could not be loaded. {work_result.error or skills_result.error}", "danger") if work_result.error or skills_result.error else "",
             Div(action_bar, preview_card, cls="cv-preview-workspace"),
             current="/cv",
@@ -833,7 +833,7 @@ def cv_edit_page() -> tuple:
         ),
         *page_frame(
             back_link,
-            status_alert("Local CV seed data", "Showing bundled CV examples; Supabase admin access is not configured.", "warning")
+            status_alert("Supabase CV data unavailable", "CV sections are empty until Supabase admin access is restored.", "warning")
             if not work_result.configured or not skills_result.configured else "",
             status_alert(
                 "CV data fallback",

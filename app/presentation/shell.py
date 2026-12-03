@@ -26,6 +26,7 @@ NAV_REGISTRY = (
     {"label": "Submissions", "href": "/submissions", "icon": "inbox", "group": "Business", "bottom": True},
     {"label": "Deals", "href": "/deals", "icon": "briefcase", "group": "Business", "bottom": True},
     {"label": "Project Feedback", "href": "/feedback", "icon": "star-half", "group": "Business", "bottom": False},
+    {"label": "Client Discovery", "href": "/discovery", "icon": "clipboard2-check", "group": "Business", "bottom": False},
     {"label": "AI Assistant", "href": "/ai-assistant", "icon": "robot", "group": "Tools", "bottom": False},
     {"label": "Media", "href": "/media", "icon": "images", "group": "Tools", "bottom": False},
     {"label": "Settings", "href": "/settings", "icon": "sliders", "group": "Tools", "bottom": False},

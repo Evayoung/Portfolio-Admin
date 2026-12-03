@@ -2,11 +2,7 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
-from functools import lru_cache
-from pathlib import Path
-import sys
 from dataclasses import dataclass
 from types import SimpleNamespace
 from urllib.error import HTTPError, URLError
@@ -26,14 +22,14 @@ class CvListResult:
 
 def _cv_list_result(table: str, query: str, seed_name: str) -> CvListResult:
     if not service_role_is_configured():
-        return CvListResult(items=tuple(_local_seed(seed_name, tuple())), configured=False)
+        return CvListResult(items=(), configured=False)
     try:
         rows = _rest_request("GET", table, use_service_role=True, query=query)
         if not isinstance(rows, list):
-            return CvListResult(items=tuple(_local_seed(seed_name, tuple())), error=f"Unexpected response while reading {table}.")
+            return CvListResult(items=(), error=f"Unexpected response while reading {table}.")
         return CvListResult(items=tuple(rows))
     except Exception as exc:
-        return CvListResult(items=tuple(_local_seed(seed_name, tuple())), error=str(exc))
+        return CvListResult(items=(), error=str(exc))
 
 
 def _rest_headers(*, use_service_role: bool = False, prefer: str | None = None) -> dict[str, str]:
@@ -67,40 +63,8 @@ def _rest_request(
         return json.loads(raw.decode("utf-8"))
 
 
-@lru_cache(maxsize=1)
-def _cv_module():
-    content_path = Path(__file__).resolve().parents[3] / "neoportfolio" / "cv_content.py"
-    if not content_path.exists():
-        return None
-    spec = importlib.util.spec_from_file_location("neoportfolio_cv_admin_seed", content_path)
-    module = importlib.util.module_from_spec(spec)
-    assert spec and spec.loader
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-def _local_seed(name: str, default):
-    module = _cv_module()
-    if module is None:
-        return default
-    return getattr(module, name, default)
-
-
-def _local_meta() -> AdminCvMeta:
-    meta = _local_seed("CV_META", {})
-    return AdminCvMeta(
-        name=meta.get("name", ""),
-        role=meta.get("role", ""),
-        email=meta.get("email", ""),
-        phone=meta.get("phone", ""),
-        whatsapp=meta.get("whatsapp", ""),
-        location=meta.get("location", ""),
-        github=meta.get("github", ""),
-        linkedin=meta.get("linkedin", ""),
-        summary=meta.get("summary", ""),
-        source="local",
-    )
+def _empty_cv_meta(source: str) -> AdminCvMeta:
+    return AdminCvMeta("", "", "", "", "", "", "", "", "", source)
 
 
 def get_cv_meta() -> AdminCvMeta:
@@ -123,7 +87,7 @@ def get_cv_meta() -> AdminCvMeta:
                 )
         except (HTTPError, URLError, TimeoutError, ValueError, KeyError):
             pass
-    return _local_meta()
+    return _empty_cv_meta("supabase_unavailable")
 
 
 def list_work_history():
@@ -143,7 +107,7 @@ def list_work_history():
                 )
         except (HTTPError, URLError, TimeoutError, ValueError, KeyError):
             pass
-    return _local_seed("WORK_HISTORY", tuple())
+    return tuple()
 
 
 def list_work_history_result() -> CvListResult:
@@ -170,7 +134,7 @@ def list_education():
                 )
         except (HTTPError, URLError, TimeoutError, ValueError, KeyError):
             pass
-    return _local_seed("EDUCATION", tuple())
+    return tuple()
 
 
 def list_certifications():
@@ -189,7 +153,7 @@ def list_certifications():
                 )
         except (HTTPError, URLError, TimeoutError, ValueError, KeyError):
             pass
-    return _local_seed("CERTIFICATIONS", tuple())
+    return tuple()
 
 
 def list_tool_categories():
@@ -206,7 +170,7 @@ def list_tool_categories():
                 )
         except (HTTPError, URLError, TimeoutError, ValueError, KeyError):
             pass
-    return _local_seed("TOOLS_GRID", tuple())
+    return tuple()
 
 
 def list_languages():
@@ -224,7 +188,7 @@ def list_languages():
                 )
         except (HTTPError, URLError, TimeoutError, ValueError, KeyError):
             pass
-    return _local_seed("LANGUAGES", tuple())
+    return tuple()
 
 
 def list_core_skills() -> tuple[str, ...]:
@@ -235,7 +199,7 @@ def list_core_skills() -> tuple[str, ...]:
                 return tuple(row.get("label", "").strip() for row in rows if row.get("label"))
         except (HTTPError, URLError, TimeoutError, ValueError, KeyError):
             pass
-    return _local_seed("CORE_SKILLS", tuple())
+    return tuple()
 
 
 def list_core_skills_result() -> CvListResult:
@@ -253,7 +217,7 @@ def list_competencies() -> tuple[str, ...]:
                 return tuple(row.get("label", "").strip() for row in rows if row.get("label"))
         except (HTTPError, URLError, TimeoutError, ValueError, KeyError):
             pass
-    return _local_seed("COMPETENCIES", tuple())
+    return tuple()
 
 
 def get_cv_workspace_summary() -> CvWorkspaceSummary:

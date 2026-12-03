@@ -39,9 +39,9 @@ def _require_admin_login(req, session):
     return Redirect(f"/login?next_path={quote(next_path, safe='/?=&')}")
 
 
-JS_VERSION = "20261202b"
+JS_VERSION = "20261203a"
 
-_ADMIN_SERVICE_WORKER = f'''const CACHE_NAME = "neo-admin-static-v5";
+_ADMIN_SERVICE_WORKER = f'''const CACHE_NAME = "neo-admin-static-v6";
 const OFFLINE_URL = "/offline";
 const STATIC_URLS = [
   "/assets/css/custom.css",
@@ -113,6 +113,7 @@ app.before.append(
             r"/offline",
             r"/documents/.*",
             r"/project-feedback/.*",
+            r"/discovery/(?!admin(?:/|$)).*",
             r"/resource/.*",
         ],
     )
@@ -129,7 +130,10 @@ async def _guard_admin_mutation_origin(req, session):
     is_admin_write = req.method in {"POST", "PUT", "PATCH", "DELETE"} and session.get("admin_authenticated")
     if not is_admin_write:
         return None
-    if req.url.path in {"/login"} or req.url.path.startswith(("/documents/", "/project-feedback/")):
+    discovery_admin_path = req.url.path == "/discovery/admin" or req.url.path.startswith("/discovery/admin/")
+    if req.url.path in {"/login"} or req.url.path.startswith(("/documents/", "/project-feedback/")) or (
+        req.url.path.startswith("/discovery/") and not discovery_admin_path
+    ):
         return None
     provided = req.headers.get("x-csrf-token", "")
     if not provided:
@@ -205,7 +209,7 @@ app.hdrs = app.hdrs + [
         rel="stylesheet",
         href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap",
     ),
-    Link(rel="stylesheet", href="/assets/css/custom.css?v=20261202g"),
+    Link(rel="stylesheet", href="/assets/css/custom.css?v=20261203c"),
     # JS modules — loaded in dependency order before the orchestrator
     Script(src=f"/assets/js/modules/utilities.js?v={JS_VERSION}", defer=True),
     Script(src=f"/assets/js/modules/line_items.js?v={JS_VERSION}", defer=True),

@@ -2,13 +2,8 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 from datetime import datetime, timezone
-from functools import lru_cache
-from pathlib import Path
-import sys
-from types import SimpleNamespace
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
@@ -16,19 +11,6 @@ from urllib.request import Request, urlopen
 from app.config import settings
 from app.domain.models import AdminBlogPost, BlogSaveResult, BlogWorkspaceSummary
 from app.infrastructure.supabase_client import service_role_is_configured
-
-
-@lru_cache(maxsize=1)
-def _neoportfolio_blog_module():
-    content_path = Path(__file__).resolve().parents[3] / "neoportfolio" / "blog_content.py"
-    if not content_path.exists():
-        return SimpleNamespace(BLOG_POSTS=(), BLOG_CATEGORIES=(("all", "All"),))
-    spec = importlib.util.spec_from_file_location("neoportfolio_blog_admin_seed", content_path)
-    module = importlib.util.module_from_spec(spec)
-    assert spec and spec.loader
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
 
 
 def _rest_headers(*, use_service_role: bool = False, prefer: str | None = None) -> dict[str, str]:
@@ -61,26 +43,6 @@ def _rest_request(
         if not raw:
             return None
         return json.loads(raw.decode("utf-8"))
-
-
-def _post_from_local(item) -> AdminBlogPost:
-    return AdminBlogPost(
-        slug=item.slug,
-        title=item.title,
-        category=item.category,
-        summary=item.summary,
-        content_html=item.content_html,
-        published=item.published,
-        read_minutes=item.read_minutes,
-        tags=item.tags,
-        image=item.image,
-        source="local",
-    )
-
-
-def _load_local_posts() -> tuple[AdminBlogPost, ...]:
-    module = _neoportfolio_blog_module()
-    return tuple(_post_from_local(item) for item in module.BLOG_POSTS)
 
 
 def _post_from_supabase(item: dict) -> AdminBlogPost:
@@ -125,17 +87,11 @@ def _load_posts(*, include_source: bool = False):
     if service_role_is_configured():
         try:
             items = _load_supabase_posts()
-            if not items:
-                items = _load_local_posts()
-                source = "local_fallback"
-                error = "Supabase returned no blog rows; showing local seed examples." if service_role_is_configured() else ""
-                return (items, source, error) if include_source else items
             return (items, "supabase", "") if include_source else items
         except Exception as exc:
-            items = _load_local_posts()
-            return (items, "local_fallback", str(exc)) if include_source else items
-    items = _load_local_posts()
-    return (items, "local", "") if include_source else items
+            return ((), "supabase_error", str(exc)) if include_source else ()
+    error = "Supabase service-role access is not configured."
+    return ((), "supabase_unavailable", error) if include_source else ()
 
 
 def list_blog_posts(*, category: str = "all", search: str = "", include_source: bool = False):
@@ -167,11 +123,6 @@ def list_blog_categories() -> tuple[tuple[str, str], ...]:
     for item in _load_posts():
         if item.category not in seen:
             seen.append(item.category)
-    if not seen and not service_role_is_configured():
-        module = _neoportfolio_blog_module()
-        categories = getattr(module, "BLOG_CATEGORIES", ())
-        if categories:
-            return categories
     return (("all", "All"),) + tuple((slug, slug.replace("-", " ").title()) for slug in seen)
 
 

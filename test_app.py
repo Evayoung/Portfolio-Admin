@@ -1300,3 +1300,97 @@ def test_settings_sub_navigation_renders() -> None:
     assert "/settings/accounts" in html
     assert "/settings/ai" in html
     assert "/settings/health" in html
+
+
+def test_discovery_question_sections_and_framing() -> None:
+    from app.infrastructure.discovery_repository import (
+        default_discovery_framing,
+        default_discovery_questions,
+        validate_discovery_questions,
+    )
+
+    for track in ("general", "fintech", "other"):
+        framing = default_discovery_framing(track)
+        assert framing["purpose"]
+        assert framing["intro_note"]
+        assert framing["closing_note"]
+        questions = default_discovery_questions(track)
+        clean, error = validate_discovery_questions(questions)
+        assert error == ""
+        assert clean is not None
+        assert all("section" in q for q in clean)
+
+
+def test_discovery_pdf_builds_for_active_and_submitted() -> None:
+    from datetime import datetime, timedelta, timezone
+    from app.infrastructure.discovery_pdf import build_discovery_pdf
+    from app.infrastructure.discovery_repository import default_discovery_questions
+
+    expires = (datetime.now(timezone.utc) + timedelta(days=14)).isoformat()
+    active_item = {
+        "id": "test-disc-active",
+        "public_token": "tok-active",
+        "client_name": "Ada Obi",
+        "client_email": "ada@example.com",
+        "company": "Obi Ventures",
+        "project_title": "Operations & Booking Platform",
+        "track": "general",
+        "purpose": "Clarify workflow and scope.",
+        "intro_note": "Hello Ada,\n\nPlease complete this brief.",
+        "closing_note": "Thank you for your time.",
+        "questions": default_discovery_questions("general"),
+        "status": "active",
+        "expires_at": expires,
+        "answers": {},
+    }
+    blank_pdf = build_discovery_pdf(active_item)
+    assert blank_pdf.exists()
+    assert blank_pdf.stat().st_size > 1500
+
+    submitted_item = {
+        **active_item,
+        "id": "test-disc-submitted",
+        "status": "submitted",
+        "submitted_at": datetime.now(timezone.utc).isoformat(),
+        "answers": {"business_overview": "We run logistics across Lagos."},
+    }
+    filled_pdf = build_discovery_pdf(submitted_item)
+    assert filled_pdf.exists()
+    assert filled_pdf.stat().st_size > 1500
+
+
+def test_public_discovery_page_and_pdf_route(monkeypatch) -> None:
+    from datetime import datetime, timedelta, timezone
+    from app.infrastructure.discovery_repository import default_discovery_questions
+
+    fake_record = {
+        "id": "rec-123",
+        "public_token": "public-tok-123",
+        "client_name": "Chidi Eze",
+        "client_email": "chidi@example.com",
+        "company": "Eze Group",
+        "project_title": "Client Portal Discovery",
+        "track": "fintech",
+        "purpose": "Understand operational requirements.",
+        "intro_note": "Hello Chidi,\n\nPlease answer in your own words.",
+        "closing_note": "Thanks for your responses.",
+        "questions": default_discovery_questions("fintech"),
+        "status": "active",
+        "expires_at": (datetime.now(timezone.utc) + timedelta(days=10)).isoformat(),
+        "submitted_at": None,
+        "answers": {},
+    }
+
+    monkeypatch.setattr("app.presentation.pages.discovery.get_discovery_by_token", lambda token: fake_record if token == "public-tok-123" else None)
+    monkeypatch.setattr("app.routes.discovery.get_discovery_by_token", lambda token: fake_record if token == "public-tok-123" else None)
+
+    page_res = client.get("/discovery/public-tok-123", follow_redirects=False)
+    assert page_res.status_code == 200
+    assert "Client Portal Discovery" in page_res.text
+    assert "1. About your business" in page_res.text
+    assert "Download Questionnaire (PDF)" in page_res.text
+
+    pdf_res = client.get("/discovery/public-tok-123/pdf", follow_redirects=False)
+    assert pdf_res.status_code == 200
+    assert pdf_res.headers["content-type"].startswith("application/pdf")
+

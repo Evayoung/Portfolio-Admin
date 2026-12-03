@@ -40,54 +40,39 @@ def _rest_request(
         return json.loads(raw.decode("utf-8"))
 
 
-def _local_settings() -> AdminSiteProfile:
+def _empty_settings(*, source: str, source_error: str = "") -> AdminSiteProfile:
     return AdminSiteProfile(
-        site_name=f"{settings.owner_name} Portfolio",
-        site_url="https://olorundaremicheal.vercel.app",
-        full_name="Olorundare Micheal Babawale",
-        role="Full-Stack & AI Systems Architect",
-        email="meshelleva@gmail.com",
-        phone="+2348064676590",
-        whatsapp="+2348064676590",
-        location="Ilorin, Kwara State, Nigeria",
-        github="https://github.com/Evayoung",
-        linkedin="https://www.linkedin.com/in/olorundare-micheal-babawale-12b40314b/",
-        seo_title="Micheal Olorundare | Full-Stack & AI Systems Architect",
-        seo_description=(
-            "Portfolio settings and profile metadata for Micheal Olorundare's "
-            "public website, CV, and client inquiry surfaces."
-        ),
-        source="local",
+        site_name="", site_url="", full_name="", role="", email="", phone="", whatsapp="",
+        location="", github="", linkedin="", seo_title="", seo_description="",
+        source=source, source_error=source_error,
     )
 
 
 def get_site_profile() -> AdminSiteProfile:
     if not service_role_is_configured():
-        return _local_settings()
+        return _empty_settings(source="supabase_unavailable", source_error="Supabase service-role access is not configured.")
     try:
         site_rows = _rest_request("GET", "site_settings", query="?select=id,site_name,site_url,contact_email,contact_phone,location,github_url,linkedin_url,seo_title,seo_description&limit=1")
         cv_rows = _rest_request("GET", "cv_meta", query="?select=id,full_name,role,email,phone,whatsapp,location,github_url,linkedin_url&limit=1")
         site_row = site_rows[0] if isinstance(site_rows, list) and site_rows else {}
         cv_row = cv_rows[0] if isinstance(cv_rows, list) and cv_rows else {}
-        fallback = _local_settings()
         return AdminSiteProfile(
-            site_name=site_row.get("site_name") or fallback.site_name,
-            site_url=site_row.get("site_url") or fallback.site_url,
-            full_name=cv_row.get("full_name") or fallback.full_name,
-            role=cv_row.get("role") or fallback.role,
-            email=cv_row.get("email") or site_row.get("contact_email") or fallback.email,
-            phone=cv_row.get("phone") or site_row.get("contact_phone") or fallback.phone,
-            whatsapp=cv_row.get("whatsapp") or fallback.whatsapp,
-            location=cv_row.get("location") or site_row.get("location") or fallback.location,
-            github=cv_row.get("github_url") or site_row.get("github_url") or fallback.github,
-            linkedin=cv_row.get("linkedin_url") or site_row.get("linkedin_url") or fallback.linkedin,
-            seo_title=site_row.get("seo_title") or fallback.seo_title,
-            seo_description=site_row.get("seo_description") or fallback.seo_description,
+            site_name=site_row.get("site_name") or "",
+            site_url=site_row.get("site_url") or "",
+            full_name=cv_row.get("full_name") or "",
+            role=cv_row.get("role") or "",
+            email=cv_row.get("email") or site_row.get("contact_email") or "",
+            phone=cv_row.get("phone") or site_row.get("contact_phone") or "",
+            whatsapp=cv_row.get("whatsapp") or "",
+            location=cv_row.get("location") or site_row.get("location") or "",
+            github=cv_row.get("github_url") or site_row.get("github_url") or "",
+            linkedin=cv_row.get("linkedin_url") or site_row.get("linkedin_url") or "",
+            seo_title=site_row.get("seo_title") or "",
+            seo_description=site_row.get("seo_description") or "",
             source="supabase",
         )
     except Exception as exc:
-        fallback = _local_settings()
-        return AdminSiteProfile(**{**fallback.__dict__, "source": "local_fallback", "source_error": str(exc)})
+        return _empty_settings(source="supabase_error", source_error=str(exc))
 
 
 def save_site_profile(
@@ -143,10 +128,10 @@ def save_site_profile(
         cv_rows = _rest_request("GET", "cv_meta", query="?select=id,summary&limit=1")
         if isinstance(cv_rows, list) and cv_rows:
             current = cv_rows[0]
-            cv_payload["summary"] = current.get("summary") or _local_settings().seo_description
+            cv_payload["summary"] = current.get("summary") or ""
             _rest_request("PATCH", "cv_meta", payload=cv_payload, prefer="return=representation", query=f"?id=eq.{current['id']}")
         else:
-            cv_payload["summary"] = _local_settings().seo_description
+            cv_payload["summary"] = ""
             _rest_request("POST", "cv_meta", payload=cv_payload, prefer="return=representation")
 
         return SiteSettingsSaveResult(True, "success", "Site settings saved to Supabase.", "Supabase")

@@ -471,7 +471,7 @@ def settings_profile_page() -> tuple:
                     Div(
                         H2("Public profile", cls="admin-section-title mb-1"),
                         P("Update the information used across your portfolio, CV, contact surfaces, and search previews.", cls="admin-module-copy mb-4"),
-                        status_alert("Showing bundled profile defaults", "Supabase is not configured; values below are local defaults.", "warning") if profile.source == "local" else status_alert("Profile read failed; showing bundled defaults", profile.source_error, "danger") if profile.source == "local_fallback" else "",
+                        status_alert("Supabase profile unavailable", profile.source_error or "Profile data could not be loaded.", "warning" if profile.source == "supabase_unavailable" else "danger") if profile.source in {"supabase_unavailable", "supabase_error"} else "",
                         profile_form,
                         cls="admin-panel-stack",
                     ),

@@ -1,0 +1,91 @@
+.discovery-create-panel,
+.discovery-detail-head,
+.discovery-answers-panel,
+.discovery-list-panel { padding: 1.15rem; }
+.discovery-create-panel,
+.discovery-detail-head,
+.discovery-answers-panel { padding: 0; }
+
+.discovery-list-heading,
+.discovery-list-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.discovery-list-heading { margin-bottom: 1.15rem; }
+.discovery-list-panel > .card-body { padding: 0; }
+.discovery-table-actions,
+.discovery-mobile-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; white-space: nowrap; }
+.discovery-table-actions form,
+.discovery-mobile-actions form { margin: 0; }
+.discovery-mobile-actions .btn { width: 2.4rem; height: 2.4rem; display: inline-grid; place-items: center; padding: 0; }
+.discovery-mobile-row { padding: 0.75rem 0; border-bottom: 1px solid var(--admin-border, rgb(255 255 255 / 10%)); }
+.discovery-mobile-row:last-child { border-bottom: 0; }
+.discovery-mobile-row .faststrap-data-table-card-field:has(.discovery-mobile-actions) .faststrap-data-table-card-label { display: none; }
+.discovery-mobile-row .faststrap-data-table-card-field:has(.discovery-mobile-actions) .faststrap-data-table-card-value { margin-left: auto; }
+.discovery-mobile-row .faststrap-data-table-card-title { font-weight: 650; }
+.discovery-table-actions .btn { min-height: 2.25rem; }
+#discovery-links-table th:first-child,
+#discovery-links-table td:first-child { display: none; }
+#discovery-links-table td:nth-child(5) { white-space: nowrap; }
+#discovery-links-table .table { margin-bottom: 0; }
+
+.discovery-create-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.discovery-create-grid > :nth-child(3),
+.discovery-create-grid > :nth-child(4) { grid-column: 1 / -1; }
+
+.discovery-admin-card { padding: 1rem; }
+.discovery-card-meta { display: flex; flex-wrap: wrap; gap: 0.45rem 1rem; margin-top: 0.85rem; }
+.discovery-created-result { padding: 0.9rem; border: 1px solid var(--admin-border, rgb(255 255 255 / 12%)); border-radius: 0.75rem; background: var(--admin-surface-raised, rgb(255 255 255 / 3%)); }
+.discovery-created-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.discovery-share-link { min-width: 0; margin-right: auto; overflow-wrap: anywhere; color: var(--admin-accent, #62d3f2); }
+.discovery-link-box { padding: 0.85rem; border: 1px solid var(--admin-border, rgb(255 255 255 / 12%)); border-radius: 0.75rem; }
+.discovery-link-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.discovery-link-actions > .form-group { flex: 1 1 20rem; min-width: min(100%, 12rem); margin: 0; }
+.discovery-link-actions input { min-height: 2.75rem; }
+.discovery-answer-row { padding: 0.9rem 0; border-bottom: 1px solid var(--admin-border, rgb(255 255 255 / 10%)); }
+.discovery-answer-row:last-child { border-bottom: 0; }
+.discovery-answer-label { margin: 0 0 0.35rem; color: var(--admin-text-muted, #9aaabb); font-size: 0.82rem; font-weight: 600; }
+.discovery-answer-value { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+
+.discovery-editor-form { gap: 1rem; }
+.discovery-question-accordion > .accordion-item { overflow: hidden; border: 1px solid var(--admin-border, rgb(255 255 255 / 12%)); border-radius: 0.85rem !important; background: var(--admin-surface-raised, rgb(255 255 255 / 3%)); }
+.discovery-question-accordion > .accordion-item > .accordion-header .accordion-button { font-weight: 650; }
+.discovery-question-builder { display: grid; gap: 0.65rem; }
+.discovery-question-builder > .accordion-item { overflow: hidden; border: 1px solid var(--admin-border, rgb(255 255 255 / 10%)); border-radius: 0.7rem !important; background: var(--admin-surface, transparent); }
+.discovery-builder-title { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 0.65rem; min-width: 0; }
+.discovery-builder-title-preview { max-width: min(44rem, 70vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--admin-text-muted, #9aaabb); font-size: 0.9rem; font-weight: 450; }
+.discovery-builder-row .accordion-button { gap: 0.5rem; }
+.discovery-builder-row-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.85rem; }
+.discovery-builder-actions { display: flex; align-items: center; gap: 0.35rem; }
+.discovery-builder-controls { display: grid; grid-template-columns: minmax(12rem, 1fr) auto; align-items: end; gap: 1rem; }
+.discovery-builder-required { display: flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; margin-bottom: 1rem; }
+.discovery-builder-required input { width: 1rem; height: 1rem; }
+.discovery-options-field[hidden] { display: none !important; }
+.discovery-question-builder .accordion-body { padding: 1rem; }
+.discovery-detail-tabs { margin-top: 0.25rem; }
+.discovery-detail-content { padding-top: 1rem; }
+.discovery-answer-accordion .accordion-item { background: transparent; }
+.discovery-answer-accordion .accordion-body { line-height: 1.65; }
+
+@media (max-width: 767.98px) {
+  .discovery-create-grid { grid-template-columns: minmax(0, 1fr); gap: 0.65rem; }
+  .discovery-create-grid > * { grid-column: 1 / -1; }
+  .discovery-create-panel > .card-body,
+  .discovery-detail-head > .card-body,
+  .discovery-answers-panel > .card-body { padding: 0.7rem; }
+  .discovery-list-panel { padding: 0.85rem; }
+  .discovery-link-actions > .form-group { flex-basis: 100%; }
+  .discovery-list-heading { align-items: flex-start; flex-direction: column; }
+  .discovery-create-link { width: 100%; justify-content: center; }
+  .discovery-list-panel { overflow: hidden; }
+  .discovery-builder-controls { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+  .discovery-builder-required { margin-bottom: 0.75rem; }
+  .discovery-builder-title-preview { max-width: calc(100vw - 11rem); }
+  .discovery-question-builder .accordion-body { padding: 0.8rem; }
+  .discovery-question-accordion > .accordion-item > .accordion-collapse > .accordion-body { padding: 0.55rem; }
+  .discovery-question-accordion > .accordion-item > .accordion-header .accordion-button { padding: 0.75rem 0.85rem; }
+  .discovery-builder-remove-label { display: none; }
+  .discovery-builder-row-head { align-items: flex-start; }
+}

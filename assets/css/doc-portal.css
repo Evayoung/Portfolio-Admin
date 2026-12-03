@@ -108,10 +108,14 @@
 }
 
 .doc-brand-text {
+  display: flex;
+  align-items: baseline;
   min-width: 0;
+  gap: 0.55rem;
 }
 
 .doc-brand-name {
+  display: block;
   color: #fff;
   font-family: "Space Grotesk", "Segoe UI", sans-serif;
   font-weight: 700;
@@ -123,9 +127,12 @@
 }
 
 .doc-brand-role {
-  color: rgba(255, 255, 255, 0.5);
+  display: inline-block;
+  min-width: 0;
+  max-width: min(38vw, 28rem);
+  flex: 0 1 auto;
+  color: rgba(255, 255, 255, 0.68);
   font-size: 0.75rem;
-  margin-top: 0.15rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -947,6 +954,12 @@
 }
 
 /* ── Responsive ───────────────────────────────────────────── */
+
+@media (max-width: 900px) {
+  .doc-brand-role {
+    display: none;
+  }
+}
 
 @media (max-width: 600px) {
   .doc-page {
