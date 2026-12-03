@@ -1042,7 +1042,7 @@ def _proposal_content(deal, document) -> list:
                 cls="doc-section-head",
             ),
             Div(
-                *[P(line, cls="doc-body-text") for line in _lines(deal.payment_terms)],
+                Markdown(deal.payment_terms, extensions=["nl2br"]),
                 cls="doc-card-body",
             ),
             cls="doc-card",
@@ -1135,7 +1135,7 @@ def _quotation_content(deal, document) -> list:
                 cls="doc-section-head",
             ),
             Div(
-                *[P(line, cls="doc-body-text") for line in _lines(payment_text)],
+                Markdown(payment_text, extensions=["nl2br"]),
                 cls="doc-card-body",
             ),
             cls="doc-card",
@@ -1223,7 +1223,7 @@ def _invoice_content(deal, document, account) -> list:
                 cls="doc-section-head",
             ),
             Div(
-                *[P(line, cls="doc-body-text") for line in _lines(payment_text)],
+                Markdown(payment_text, extensions=["nl2br"]),
                 cls="doc-card-body",
             ),
             cls="doc-card",
