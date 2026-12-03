@@ -401,7 +401,8 @@ def parse_markdown_to_flowables(text: str, styles: dict[str, ParagraphStyle]) ->
     from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
 
     def clean_inline(s: str) -> str:
-        # Escape HTML special characters for ReportLab XML parser safety, then restore formatting tags
+        # Replace Naira sign (not in ReportLab Helvetica) and escape HTML special characters
+        s = s.replace("\u20a6", "N")
         s = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         s = re.sub(r"\*\*\*([^*]+)\*\*\*", r"<b><i>\1</i></b>", s)
         s = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", s)
@@ -426,8 +427,8 @@ def parse_markdown_to_flowables(text: str, styles: dict[str, ParagraphStyle]) ->
         if stripped.startswith("|"):
             in_table = True
             row_parts = [p.strip() for p in stripped.split("|")[1:-1]]
-            # Skip delimiter rows (e.g. |---|---|)
-            if all(re.match(r"^:-*:-*$", p) or re.match(r"^-+$", p) for p in row_parts):
+            # Skip delimiter rows (e.g. |---|---|---:|)
+            if row_parts and all(re.match(r"^:?-{1,}:?$", p) for p in row_parts):
                 continue
             table_data.append(row_parts)
             continue
