@@ -184,7 +184,7 @@ def _dynamic_sections(sections_json: str) -> list[Div]:
                     cls="doc-section-head",
                 ),
                 Div(
-                    Markdown(content, extensions=["nl2br"]),
+                    Markdown(content, extensions=["tables", "fenced_code", "nl2br"]),
                     cls="doc-card-body",
                 ),
                 cls="doc-card",
@@ -1042,7 +1042,7 @@ def _proposal_content(deal, document) -> list:
                 cls="doc-section-head",
             ),
             Div(
-                Markdown(deal.payment_terms, extensions=["nl2br"]),
+                Markdown(deal.payment_terms, extensions=["tables", "fenced_code", "nl2br"]),
                 cls="doc-card-body",
             ),
             cls="doc-card",
@@ -1135,7 +1135,7 @@ def _quotation_content(deal, document) -> list:
                 cls="doc-section-head",
             ),
             Div(
-                Markdown(payment_text, extensions=["nl2br"]),
+                Markdown(payment_text, extensions=["tables", "fenced_code", "nl2br"]),
                 cls="doc-card-body",
             ),
             cls="doc-card",
@@ -1223,7 +1223,7 @@ def _invoice_content(deal, document, account) -> list:
                 cls="doc-section-head",
             ),
             Div(
-                Markdown(payment_text, extensions=["nl2br"]),
+                Markdown(payment_text, extensions=["tables", "fenced_code", "nl2br"]),
                 cls="doc-card-body",
             ),
             cls="doc-card",

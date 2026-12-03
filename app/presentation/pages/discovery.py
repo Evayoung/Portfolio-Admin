@@ -534,7 +534,7 @@ def _render_public_question(question: dict, value, *, number: int = 1):
         ], cls="discovery-choice-list")
     return Div(
         Label(label + (" *" if required else ""), for_=field_name, cls="form-label"),
-        Div(Markdown(help_text, extensions=["nl2br"]), cls="form-text discovery-help-markdown") if help_text else "",
+        Div(Markdown(help_text, extensions=["tables", "fenced_code", "nl2br"]), cls="form-text discovery-help-markdown") if help_text else "",
         control,
         cls="discovery-question-field",
     )
@@ -640,7 +640,7 @@ def public_discovery_page(token: str, *, message: str = "", values: dict[str, ob
                     H2("Introduction", cls="doc-section-title"),
                     cls="doc-section-head",
                 ),
-                Div(Markdown(intro_text, extensions=["nl2br"]), cls="doc-card-body"),
+                Div(Markdown(intro_text, extensions=["tables", "fenced_code", "nl2br"]), cls="doc-card-body"),
                 cls="doc-card",
             ) if intro_text else "",
             Form(
@@ -670,7 +670,7 @@ def public_discovery_page(token: str, *, message: str = "", values: dict[str, ob
                         cls="doc-section-head border-secondary border-opacity-25",
                     ),
                     Div(
-                        Div(Markdown(closing_text, extensions=["nl2br"]), cls="discovery-closing-copy mb-3") if closing_text else "",
+                        Div(Markdown(closing_text, extensions=["tables", "fenced_code", "nl2br"]), cls="discovery-closing-copy mb-3") if closing_text else "",
                         P("Please don't include passwords, card details, bank credentials, BVN/NIN values, or identity document numbers.", cls="discovery-privacy-note"),
                         Button(Icon("send"), "Submit Discovery Questionnaire", type="submit", cls="doc-btn-primary"),
                         P("Your answers are shared privately with the person who sent you this link.", cls="discovery-submit-footnote mt-3 mb-0"),
