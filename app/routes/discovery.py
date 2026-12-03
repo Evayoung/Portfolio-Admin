@@ -38,8 +38,8 @@ def setup_discovery_routes(app: Any) -> None:
         return discovery_admin_page(message=message, tone=tone, csrf_token=session.get("_csrf_token", ""))
 
     @app.get("/discovery/new")
-    def discovery_new(session):
-        return discovery_editor_page(csrf_token=session.get("_csrf_token", ""))
+    def discovery_new(session, parent_id: str = ""):
+        return discovery_editor_page(parent_id=parent_id, csrf_token=session.get("_csrf_token", ""))
 
     @app.post("/discovery/admin/create")
     def discovery_create(
@@ -54,6 +54,7 @@ def setup_discovery_routes(app: Any) -> None:
         purpose: str = "",
         intro_note: str = "",
         closing_note: str = "",
+        parent_discovery_id: str = "",
         questions_json: str = "[]",
     ):
         try:
@@ -70,6 +71,7 @@ def setup_discovery_routes(app: Any) -> None:
             purpose=purpose,
             intro_note=intro_note,
             closing_note=closing_note,
+            parent_discovery_id=parent_discovery_id,
             questions=questions,
             actor_email=session.get("admin_login_email", ""),
             base_url=str(req.base_url).rstrip("/") if req.url.hostname in {"localhost", "127.0.0.1", "::1"} else "",

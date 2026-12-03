@@ -1394,3 +1394,9 @@ def test_public_discovery_page_and_pdf_route(monkeypatch) -> None:
     assert pdf_res.status_code == 200
     assert pdf_res.headers["content-type"].startswith("application/pdf")
 
+    followup_record = {**fake_record, "public_token": "public-tok-r2", "round_number": 2, "parent_discovery_id": "rec-123"}
+    monkeypatch.setattr("app.presentation.pages.discovery.get_discovery_by_token", lambda token: followup_record if token == "public-tok-r2" else None)
+    r2_res = client.get("/discovery/public-tok-r2", follow_redirects=False)
+    assert r2_res.status_code == 200
+    assert "Round 2" in r2_res.text
+

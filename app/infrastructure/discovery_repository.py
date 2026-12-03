@@ -206,7 +206,7 @@ def _parse_expiry(value: str) -> str | None:
     return datetime.combine(parsed, time.max, tzinfo=timezone.utc).isoformat()
 
 
-def create_discovery_link(*, client_name: str, client_email: str, company: str, project_title: str, track: str, expires_on: str, purpose: str = "", intro_note: str = "", closing_note: str = "", questions=None, actor_email: str = "", base_url: str = "") -> tuple[bool, str, dict | None]:
+def create_discovery_link(*, client_name: str, client_email: str, company: str, project_title: str, track: str, expires_on: str, purpose: str = "", intro_note: str = "", closing_note: str = "", parent_discovery_id: str = "", questions=None, actor_email: str = "", base_url: str = "") -> tuple[bool, str, dict | None]:
     if not service_role_is_configured():
         return False, "Supabase service role configuration is required to create a discovery link.", None
     clean_name = client_name.strip()[:120]
@@ -216,6 +216,7 @@ def create_discovery_link(*, client_name: str, client_email: str, company: str, 
     clean_purpose = purpose.strip()[:600]
     clean_intro = intro_note.strip()[:2500]
     clean_closing = closing_note.strip()[:1500]
+    clean_parent = parent_discovery_id.strip()[:64]
     expiry = _parse_expiry(expires_on)
     if not clean_name:
         return False, "Add the client's name before creating a link.", None
@@ -230,6 +231,18 @@ def create_discovery_link(*, client_name: str, client_email: str, company: str, 
     valid_questions, question_error = validate_discovery_questions(questions if questions is not None else default_discovery_questions(track))
     if not valid_questions:
         return False, question_error, None
+
+    round_number = 1
+    if clean_parent:
+        parent = get_discovery_request(clean_parent)
+        if parent:
+            round_number = max(1, int(parent.get("round_number") or 1)) + 1
+            # Anchor thread to root when available so all follow-ups share one thread root
+            root_id = str(parent.get("parent_discovery_id") or "").strip()
+            if root_id:
+                clean_parent = root_id
+        else:
+            clean_parent = ""
 
     try:
         payload = {
@@ -246,11 +259,14 @@ def create_discovery_link(*, client_name: str, client_email: str, company: str, 
             "status": "active",
             "expires_at": expiry,
         }
+        if clean_parent:
+            payload["parent_discovery_id"] = clean_parent
+            payload["round_number"] = round_number
         try:
             rows = _request("POST", payload=payload)
         except HTTPError as exc:
             if exc.code == 400:
-                for col in ("purpose", "intro_note", "closing_note"):
+                for col in ("purpose", "intro_note", "closing_note", "parent_discovery_id", "round_number"):
                     payload.pop(col, None)
                 rows = _request("POST", payload=payload)
             else:
@@ -270,15 +286,22 @@ def create_discovery_link(*, client_name: str, client_email: str, company: str, 
 def list_discovery_requests() -> tuple[dict, ...]:
     if not service_role_is_configured():
         return ()
+    base_cols = "id,public_token,client_name,client_email,company,project_title,track,status,expires_at,submitted_at,reviewed_at,created_at"
     try:
-        rows = _request(
-            "GET",
-            params={
-                "select": "id,public_token,client_name,client_email,company,project_title,track,status,expires_at,submitted_at,reviewed_at,created_at",
-                "order": "created_at.desc",
-                "limit": "100",
-            },
-        )
+        try:
+            rows = _request(
+                "GET",
+                params={
+                    "select": f"{base_cols},parent_discovery_id,round_number",
+                    "order": "created_at.desc",
+                    "limit": "100",
+                },
+            )
+        except HTTPError as exc:
+            if exc.code == 400:
+                rows = _request("GET", params={"select": base_cols, "order": "created_at.desc", "limit": "100"})
+            else:
+                raise
         return tuple(rows or ())
     except (HTTPError, URLError, TimeoutError, ValueError, KeyError, TypeError):
         return ()
@@ -308,14 +331,14 @@ def get_discovery_request(record_id: str) -> dict | None:
             rows = _request(
                 "GET",
                 params={
-                    "select": f"{base_cols},purpose,intro_note,closing_note",
+                    "select": f"{base_cols},purpose,intro_note,closing_note,parent_discovery_id,round_number",
                     "id": f"eq.{record_id}",
                     "limit": "1",
                 },
             )
         except HTTPError as exc:
             if exc.code == 400:
-                rows = _request("GET", params={"select": base_cols, "id": f"eq.{record_id}", "limit": "1"})
+                rows = _request("GET", params={"select": f"{base_cols},purpose,intro_note,closing_note", "id": f"eq.{record_id}", "limit": "1"})
             else:
                 raise
         return rows[0] if rows else None
@@ -332,19 +355,42 @@ def get_discovery_by_token(token: str) -> dict | None:
             rows = _request(
                 "GET",
                 params={
-                    "select": f"{base_cols},purpose,intro_note,closing_note",
+                    "select": f"{base_cols},purpose,intro_note,closing_note,parent_discovery_id,round_number",
                     "public_token": f"eq.{token}",
                     "limit": "1",
                 },
             )
         except HTTPError as exc:
             if exc.code == 400:
-                rows = _request("GET", params={"select": base_cols, "public_token": f"eq.{token}", "limit": "1"})
+                rows = _request("GET", params={"select": f"{base_cols},purpose,intro_note,closing_note", "public_token": f"eq.{token}", "limit": "1"})
             else:
                 raise
         return rows[0] if rows else None
     except (HTTPError, URLError, TimeoutError, ValueError, KeyError, TypeError):
         return None
+
+
+def list_discovery_thread(record_id: str) -> list[dict]:
+    """Return all rounds in a discovery thread (root + follow-ups) ordered chronologically."""
+    current = get_discovery_request(record_id)
+    if not current or not service_role_is_configured():
+        return []
+    root_id = str(current.get("parent_discovery_id") or "").strip() or str(current.get("id") or "")
+    if not root_id:
+        return [current]
+    cols = "id,project_title,status,round_number,parent_discovery_id,created_at,submitted_at"
+    try:
+        rows = _request(
+            "GET",
+            params={
+                "select": cols,
+                "or": f"(id.eq.{root_id},parent_discovery_id.eq.{root_id})",
+                "order": "round_number.asc,created_at.asc",
+            },
+        )
+        return list(rows or [current])
+    except (HTTPError, URLError, TimeoutError, ValueError, KeyError, TypeError):
+        return [current]
 
 
 def submit_discovery_response(*, token: str, client_name: str, client_email: str, company: str, answers: dict[str, object], honeypot: str = "") -> tuple[bool, str]:

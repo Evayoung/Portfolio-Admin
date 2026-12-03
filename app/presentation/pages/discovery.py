@@ -6,15 +6,17 @@ from datetime import date, timedelta
 import json
 
 from fasthtml.common import A, Div, Form, H1, H2, H3, Label, Link, Meta, P, Script, Small, Span, Strong
-from faststrap import Accordion, AccordionItem, Badge, Button, Card, Col, DataTable, EmptyState, Fx, Icon, Input, Markdown, Row, SEO, Select, TabPane, Tabs
+from faststrap import Accordion, AccordionItem, Alert, Badge, Button, Card, Col, DataTable, EmptyState, Fx, Icon, Input, Markdown, Row, SEO, Select, TabPane, Tabs
 
 from app.config import settings
 from app.infrastructure.discovery_repository import (
     default_discovery_framing,
     default_discovery_questions,
     get_discovery_by_token,
+    get_discovery_request,
     discovery_storage_state,
     list_discovery_requests,
+    list_discovery_thread,
     public_discovery_state,
 )
 from app.infrastructure.settings_repository import get_site_profile
@@ -76,9 +78,12 @@ def _discovery_table(records: tuple[dict, ...], csrf_token: str) -> Div:
     rows = []
     for item in records:
         status, variant = _status(item)
+        round_num = int(item.get("round_number") or 1)
+        proj_title = item.get("project_title") or "Untitled project"
+        proj_cell = Div(Span(proj_title), Badge(f"Round {round_num}", variant="info", cls="ms-2")) if round_num > 1 else proj_title
         rows.append({
             "id": item.get("id", ""),
-            "project": item.get("project_title") or "Untitled project",
+            "project": proj_cell,
             "client": " · ".join(value for value in (item.get("client_name", ""), item.get("company", "")) if value),
             "status": Badge(status, variant=variant),
             "expires": _date_text(item.get("expires_at", "")),
@@ -134,11 +139,24 @@ def discovery_admin_page(*, message: str = "", tone: str = "info", csrf_token: s
     )
 
 
-def discovery_editor_page(*, record: dict | None = None, message: str = "", tone: str = "info", csrf_token: str = ""):
+def discovery_editor_page(*, record: dict | None = None, parent_id: str = "", message: str = "", tone: str = "info", csrf_token: str = ""):
     today = date.today()
     default_expiry = (today + timedelta(days=30)).isoformat()
     is_edit = record is not None
+    parent = get_discovery_request(parent_id) if (not is_edit and parent_id) else None
     item = record or {}
+    if parent:
+        next_round = max(1, int(parent.get("round_number") or 1)) + 1
+        base_title = str(parent.get("project_title") or "Project Discovery").split(" — Follow-Up")[0]
+        item = {
+            "client_name": parent.get("client_name", ""),
+            "client_email": parent.get("client_email", ""),
+            "company": parent.get("company", ""),
+            "project_title": f"{base_title} — Follow-Up (Round {next_round})",
+            "track": parent.get("track", "general"),
+        }
+    else:
+        next_round = 1
     track_val = str(item.get("track") or "general")
     framing_defaults = default_discovery_framing(track_val)
     purpose_val = str(item.get("purpose") or framing_defaults["purpose"])
@@ -149,16 +167,18 @@ def discovery_editor_page(*, record: dict | None = None, message: str = "", tone
         default_expiry = str(item["expires_at"])[:10]
     disabled = bool(is_edit and (item.get("status") != "active" or item.get("submitted_at") or public_discovery_state(item) != "active"))
     action = f"/discovery/admin/{item.get('id', '')}/edit" if is_edit else "/discovery/admin/create"
-    title = "Edit discovery link" if is_edit else "Create a discovery link"
+    title = "Edit discovery link" if is_edit else ("Create follow-up discovery link" if parent else "Create a discovery link")
     return page_frame(
         Div(
             A("← All discovery links", href="/discovery", cls="btn admin-muted-btn btn-sm mb-3"),
             P("Build a focused private brief. You can edit its framing and questions until the client submits a response.", cls="admin-module-copy"),
+            Alert(f"Creating Follow-Up Round {next_round} linked to \"{parent.get('project_title') or 'Previous brief'}\".", variant="info", cls="py-2") if parent else "",
             P(message, cls=f"alert alert-{tone} py-2") if message else "",
             P("This link has a response or is closed, so its question snapshot is locked.", cls="alert alert-secondary py-2") if disabled else "",
             Card(
                 Form(
                     Input("_csrf", input_type="hidden", value=csrf_token),
+                    Input("parent_discovery_id", input_type="hidden", value=parent_id) if parent else "",
                     Div(
                         Input("client_name", label="Client name", required=True, maxlength="120", autocomplete="name", value=item.get("client_name", ""), disabled=disabled),
                         Input("client_email", input_type="email", label="Client email", required=True, maxlength="254", autocomplete="email", value=item.get("client_email", ""), disabled=disabled),
@@ -295,12 +315,42 @@ def discovery_detail_page(record_id: str, *, message: str = "", tone: str = "inf
     actions = [
         A(Icon("file-earmark-pdf", cls="me-1"), "Download PDF", href=f"/discovery/admin/{record_id}/pdf", cls="btn btn-sm admin-muted-btn"),
     ]
+    if item.get("status") == "submitted":
+        actions.append(A(Icon("reply", cls="me-1"), "Create Follow-up", href=f"/discovery/new?parent_id={record_id}", cls="btn btn-sm admin-module-btn"))
     if item.get("status") == "active" and public_discovery_state(item) == "active":
         actions.append(Form(Input("record_id", input_type="hidden", value=record_id), Button("Close link", type="submit", variant="danger", outline=True, size="sm"), action="/discovery/admin/close", method="post", hx_post="/discovery/admin/close", hx_target="#discovery-admin-feedback", hx_swap="innerHTML", hx_confirm="Close this link? The client will no longer be able to submit it."))
     if item.get("status") == "submitted" and not item.get("reviewed_at"):
         actions.append(Form(Input("record_id", input_type="hidden", value=record_id), Button("Mark reviewed", type="submit", variant="secondary", size="sm", cls="admin-muted-btn"), action="/discovery/admin/review", method="post", hx_post="/discovery/admin/review", hx_target="#discovery-admin-feedback", hx_swap="innerHTML"))
 
+    thread = list_discovery_thread(record_id)
+    thread_card = ""
+    if len(thread) > 1:
+        thread_items = []
+        for t_item in thread:
+            t_id = str(t_item.get("id") or "")
+            t_round = int(t_item.get("round_number") or 1)
+            t_status, t_variant = _status(t_item)
+            is_current = t_id == record_id
+            thread_items.append(
+                Div(
+                    Div(
+                        Badge(f"Round {t_round}", variant="info" if is_current else "secondary", cls="me-2"),
+                        Strong(str(t_item.get("project_title") or "Discovery Brief")),
+                        Badge(t_status, variant=t_variant, cls="ms-2"),
+                        cls="d-flex align-items-center flex-wrap gap-1",
+                    ),
+                    Span("Current", cls="small fw-semibold text-info") if is_current else A("Open →", href=f"/discovery/admin/{t_id}", cls="btn btn-sm admin-muted-btn"),
+                    cls="d-flex justify-content-between align-items-center py-2 border-bottom border-secondary border-opacity-25",
+                )
+            )
+        thread_card = Card(
+            H2("Discovery Thread", cls="admin-section-title mb-2"),
+            Div(*thread_items),
+            cls="admin-surface-card mb-3",
+        )
+
     overview = Div(
+        thread_card,
         Card(
             Div(
                 P("Private link", cls="discovery-answer-label mb-1"),
@@ -518,15 +568,17 @@ def public_discovery_page(token: str, *, message: str = "", values: dict[str, ob
     closing_text = str((item or {}).get("closing_note") or "").strip() or framing_defaults["closing_note"]
 
     meta_strip = ""
+    round_num = int((item or {}).get("round_number") or 1)
     if item and state in {"active", "submitted"}:
         client_label = str(item.get("company") or "").strip() or str(item.get("client_name") or "Client")
         owner_label = getattr(profile, "full_name", "") or settings.owner_name
         expires_label = str(item.get("expires_at") or "")[:10] or "—"
         status_text = "Submitted" if submitted else "Awaiting Response"
+        doc_type_label = f"Project Discovery (Round {round_num})" if round_num > 1 else "Project Discovery"
         meta_strip = Div(
             _meta_cell("Prepared For", client_label),
             _meta_cell("Prepared By", owner_label),
-            _meta_cell("Document Type", "Project Discovery"),
+            _meta_cell("Document Type", doc_type_label),
             _meta_cell("Status / Expires", f"{status_text} · {expires_label}"),
             cls="doc-meta-strip",
         )
@@ -664,6 +716,7 @@ def public_discovery_page(token: str, *, message: str = "", values: dict[str, ob
                     P(Strong("Purpose: "), body, cls="doc-subtitle") if state == "active" and not submitted else P(body, cls="doc-subtitle"),
                     Div(
                         Span(status_pill_label, cls=f"doc-status-pill {status_pill_cls}"),
+                        Span(f"Round {round_num} · Follow-up", cls="doc-status-pill draft") if round_num > 1 else "",
                         pdf_cta if (pdf_cta and state == "active" and not submitted) else "",
                         cls="doc-status-row",
                     ),

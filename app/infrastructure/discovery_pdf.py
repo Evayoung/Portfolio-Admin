@@ -160,11 +160,13 @@ def build_discovery_pdf(item: dict) -> Path:
     )
 
     status_label = f"Submitted ({submitted_at})" if is_submitted and submitted_at else ("Submitted" if is_submitted else "Awaiting Client Response")
+    round_num = int(item.get("round_number") or 1)
+    doc_type_text = f"Project Discovery Questionnaire (Round {round_num} Follow-up)" if round_num > 1 else "Initial Project Discovery Questionnaire"
     cover_rows = [
         [Paragraph("<b>Prepared for</b>", styles["label"]), Paragraph(_esc(f"{client_name}" + (f" ({company})" if company and company != "-" else "")), styles["body"])],
         [Paragraph("<b>Client email</b>", styles["label"]), Paragraph(_esc(client_email), styles["body"])],
         [Paragraph("<b>Prepared by</b>", styles["label"]), Paragraph(_esc(profile.full_name), styles["body"])],
-        [Paragraph("<b>Document type</b>", styles["label"]), Paragraph("Initial Project Discovery Questionnaire", styles["body"])],
+        [Paragraph("<b>Document type</b>", styles["label"]), Paragraph(doc_type_text, styles["body"])],
         [Paragraph("<b>Status</b>", styles["label"]), Paragraph(_esc(status_label), styles["body"])],
         [Paragraph("<b>Link expires</b>", styles["label"]), Paragraph(_esc(expires_at), styles["body"])],
     ]
