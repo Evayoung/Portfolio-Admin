@@ -121,9 +121,9 @@ def validate_discovery_questions(questions) -> tuple[list[dict] | None, str]:
         if kind in {"single_choice", "checkboxes"}:
             if not isinstance(options, list):
                 return None, f"Add answer options to question {index}."
-            options = [str(option).strip()[:100] for option in options if str(option).strip()]
-            if not 2 <= len(options) <= 8 or len(set(options)) != len(options):
-                return None, f"Question {index} needs 2 to 8 unique options."
+            options = [str(option).strip()[:140] for option in options if str(option).strip()]
+            if not 2 <= len(options) <= 12 or len(set(options)) != len(options):
+                return None, f"Question {index} needs 2 to 12 unique options."
         else:
             options = []
         question_id = str(question.get("id") or secrets.token_urlsafe(9))[:32]
@@ -135,7 +135,7 @@ def validate_discovery_questions(questions) -> tuple[list[dict] | None, str]:
             "label": label,
             "type": kind,
             "required": bool(question.get("required")),
-            "help": str(question.get("help") or "").strip()[:240],
+            "help": str(question.get("help") or "").strip()[:1200],
             "options": options,
         })
     ids = [question["id"] for question in clean]

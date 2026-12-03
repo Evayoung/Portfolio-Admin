@@ -391,8 +391,8 @@ _QUESTION_BUILDER_JS = r"""
         <label class="form-label">Question text<input class="form-control" data-label maxlength="240" value="${esc(q.label)}" required></label>
         <div class="discovery-builder-controls"><label class="form-label">Answer type<select class="form-select" data-type>${[['short_text','Short answer'],['long_text','Long answer'],['yes_no','Yes / No'],['single_choice','Choose one'],['checkboxes','Choose all that apply']].map(([v,l])=>`<option value="${v}" ${q.type===v?'selected':''}>${l}</option>`).join('')}</select></label>
         <label class="discovery-builder-required"><input type="checkbox" data-required ${q.required?'checked':''}> Required</label></div>
-        <label class="form-label discovery-options-field" data-options-wrap ${optionTypes.has(q.type)?'':'hidden'}>Options <span class="text-body-secondary">(one per line; 2–8)</span><textarea class="form-control" data-options rows="3">${esc((q.options||[]).join('\n'))}</textarea></label>
-        <label class="form-label">Help text <span class="text-body-secondary">(optional)</span><input class="form-control" data-help maxlength="240" value="${esc(q.help)}"></label></div></div>`;
+        <label class="form-label discovery-options-field" data-options-wrap ${optionTypes.has(q.type)?'':'hidden'}>Options <span class="text-body-secondary">(one per line; 2–12)</span><textarea class="form-control" data-options rows="3">${esc((q.options||[]).join('\n'))}</textarea></label>
+        <label class="form-label">Help text <span class="text-body-secondary">(optional)</span><input class="form-control" data-help maxlength="1200" value="${esc(q.help)}"></label></div></div>`;
       row.querySelector('[data-type]').addEventListener('change', e => { row.querySelector('[data-options-wrap]').hidden=!optionTypes.has(e.target.value); sync(); });
       row.querySelector('[data-remove]').addEventListener('click', () => { row.remove(); renumber(); sync(); });
       row.querySelector('[data-up]').addEventListener('click', () => { const previous=row.previousElementSibling; if(previous) root.insertBefore(row,previous); renumber(); sync(); });
@@ -638,8 +638,8 @@ def public_discovery_page(token: str, *, message: str = "", values: dict[str, ob
 
     return (
         *SEO(robots="noindex, nofollow", title=f"Project Discovery | {site_name}", description="A private project brief."),
-        Link(rel="stylesheet", href="/assets/css/doc-portal.css?v=20261203f"),
-        Link(rel="stylesheet", href="/assets/css/discovery.css?v=20261203f"),
+        Link(rel="stylesheet", href="/assets/css/doc-portal.css?v=20261203g"),
+        Link(rel="stylesheet", href="/assets/css/discovery.css?v=20261203g"),
         Meta(name="referrer", content="no-referrer"),
         Div(
             Div(

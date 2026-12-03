@@ -196,6 +196,7 @@ html body {
 .discovery-page-content .discovery-form-heading { margin-bottom:.5rem; }
 .discovery-page-content .discovery-section-title { margin:.25rem 0 1rem; color:var(--doc-navy-mid); font-family:"Space Grotesk",sans-serif; font-size:1.2rem; }
 .discovery-question-field { display:grid; gap:.4rem; }
+.discovery-question-field .form-text { white-space:pre-line; line-height:1.55; color:var(--doc-muted); }
 .discovery-choice-list { display:grid; gap:.55rem; }
 .discovery-choice-option { display:flex; align-items:center; gap:.65rem; padding:.65rem .8rem; border:1px solid var(--doc-line); border-radius:.55rem; color:var(--doc-text); cursor:pointer; }
 .discovery-choice-option:has(input:checked) { border-color:var(--doc-cyan-strong); background:var(--doc-cyan-tint); }
