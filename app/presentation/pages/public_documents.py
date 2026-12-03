@@ -184,7 +184,7 @@ def _dynamic_sections(sections_json: str) -> list[Div]:
                     cls="doc-section-head",
                 ),
                 Div(
-                    Markdown(content),
+                    Markdown(content, extensions=["nl2br"]),
                     cls="doc-card-body",
                 ),
                 cls="doc-card",

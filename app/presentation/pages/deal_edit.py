@@ -54,11 +54,9 @@ def _section_items_list(sections: list) -> list:
     return items
 
 
-def _section_manager(selected: AdminDeal) -> Div:
-    """Section Manager â€” add, edit, remove, reorder document sections."""
-    sections = parse_document_sections(selected.sections_json)
-
-    section_modal = Modal(
+def _section_edit_modal() -> Modal:
+    """Root-level modal for adding/editing proposal sections (kept outside animated cards/forms)."""
+    return Modal(
         Div(
             Div(
                 Label("Section Title", cls="form-label fw-semibold"),
@@ -97,6 +95,11 @@ def _section_manager(selected: AdminDeal) -> Div:
         size="lg",
     )
 
+
+def _section_manager(selected: AdminDeal) -> Div:
+    """Section Manager — add, edit, remove, reorder document sections."""
+    sections = parse_document_sections(selected.sections_json)
+
     section_js = Script("""
         function getSections() {
             var field = document.getElementById('sections-json-field');
@@ -109,6 +112,7 @@ def _section_manager(selected: AdminDeal) -> Div:
         function renderSectionList() {
             var sections = getSections();
             var container = document.getElementById('section-list-container');
+            if (!container) return;
             if (!sections.length) {
                 container.innerHTML = '<p class="text-muted small mb-0">No sections yet. Add your first section below.</p>';
                 return;
@@ -130,8 +134,8 @@ def _section_manager(selected: AdminDeal) -> Div:
             document.getElementById('section-content-input').value = '';
             document.getElementById('section-edit-index').value = '-1';
             document.querySelector('#sectionEditModal .modal-title').textContent = 'Add Section';
-            var m = new bootstrap.Modal(document.getElementById('sectionEditModal'));
-            m.show();
+            var el = document.getElementById('sectionEditModal');
+            if (el && window.bootstrap) bootstrap.Modal.getOrCreateInstance(el).show();
         }
         function editSection(idx) {
             var sections = getSections();
@@ -140,8 +144,8 @@ def _section_manager(selected: AdminDeal) -> Div:
             document.getElementById('section-content-input').value = sections[idx].content || '';
             document.getElementById('section-edit-index').value = idx;
             document.querySelector('#sectionEditModal .modal-title').textContent = 'Edit Section';
-            var m = new bootstrap.Modal(document.getElementById('sectionEditModal'));
-            m.show();
+            var el = document.getElementById('sectionEditModal');
+            if (el && window.bootstrap) bootstrap.Modal.getOrCreateInstance(el).show();
         }
         function removeSection(idx) {
             showConfirm(
@@ -183,10 +187,15 @@ def _section_manager(selected: AdminDeal) -> Div:
                 sections.push({ order: sections.length + 1, title: title, content: content });
             }
             setSections(sections);
-            var modal = bootstrap.Modal.getInstance(document.getElementById('sectionEditModal'));
+            var el = document.getElementById('sectionEditModal');
+            var modal = el && window.bootstrap ? bootstrap.Modal.getInstance(el) : null;
             if (modal) modal.hide();
         }
-        document.addEventListener('DOMContentLoaded', function() { renderSectionList(); });
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', renderSectionList);
+        } else {
+            renderSectionList();
+        }
     """)
 
     return Div(
@@ -205,7 +214,6 @@ def _section_manager(selected: AdminDeal) -> Div:
             ),
             cls="admin-form-section",
         ),
-        section_modal,
         section_js,
     )
 
@@ -450,6 +458,7 @@ def deal_edit_page(*, deal_id: str = "", view: str = "edit") -> tuple:
                 _edit_tab(selected),
                 cls=[Fx.base, Fx.fade_in, "admin-surface-card deal-edit-card"],
             ),
+            _section_edit_modal(),
             current="/deals",
             title=selected.project_title,
         ),
