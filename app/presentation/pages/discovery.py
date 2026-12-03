@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import json
 
 from fasthtml.common import A, Div, Form, H1, H2, H3, Label, Link, Meta, P, Script, Small, Span, Strong
-from faststrap import Accordion, AccordionItem, Badge, Button, Card, Col, DataTable, EmptyState, Fx, Icon, Input, Row, SEO, Select, TabPane, Tabs
+from faststrap import Accordion, AccordionItem, Badge, Button, Card, Col, DataTable, EmptyState, Fx, Icon, Input, Markdown, Row, SEO, Select, TabPane, Tabs
 
 from app.config import settings
 from app.infrastructure.discovery_repository import (
@@ -392,7 +392,7 @@ _QUESTION_BUILDER_JS = r"""
         <div class="discovery-builder-controls"><label class="form-label">Answer type<select class="form-select" data-type>${[['short_text','Short answer'],['long_text','Long answer'],['yes_no','Yes / No'],['single_choice','Choose one'],['checkboxes','Choose all that apply']].map(([v,l])=>`<option value="${v}" ${q.type===v?'selected':''}>${l}</option>`).join('')}</select></label>
         <label class="discovery-builder-required"><input type="checkbox" data-required ${q.required?'checked':''}> Required</label></div>
         <label class="form-label discovery-options-field" data-options-wrap ${optionTypes.has(q.type)?'':'hidden'}>Options <span class="text-body-secondary">(one per line; 2–12)</span><textarea class="form-control" data-options rows="3">${esc((q.options||[]).join('\n'))}</textarea></label>
-        <label class="form-label">Help text <span class="text-body-secondary">(optional)</span><input class="form-control" data-help maxlength="1200" value="${esc(q.help)}"></label></div></div>`;
+        <label class="form-label">Help text <span class="text-body-secondary">(optional, supports line breaks &amp; markdown bullets)</span><textarea class="form-control" data-help rows="3" maxlength="1200">${esc(q.help)}</textarea></label></div></div>`;
       row.querySelector('[data-type]').addEventListener('change', e => { row.querySelector('[data-options-wrap]').hidden=!optionTypes.has(e.target.value); sync(); });
       row.querySelector('[data-remove]').addEventListener('click', () => { row.remove(); renumber(); sync(); });
       row.querySelector('[data-up]').addEventListener('click', () => { const previous=row.previousElementSibling; if(previous) root.insertBefore(row,previous); renumber(); sync(); });
@@ -484,8 +484,8 @@ def _render_public_question(question: dict, value, *, number: int = 1):
         ], cls="discovery-choice-list")
     return Div(
         Label(label + (" *" if required else ""), for_=field_name, cls="form-label"),
+        Div(Markdown(help_text, extensions=["nl2br"]), cls="form-text discovery-help-markdown") if help_text else "",
         control,
-        P(help_text, cls="form-text") if help_text else "",
         cls="discovery-question-field",
     )
 
@@ -564,7 +564,6 @@ def public_discovery_page(token: str, *, message: str = "", values: dict[str, ob
         pdf_cta = A(Icon("file-earmark-pdf"), "Download PDF", href=f"/discovery/{token}/pdf", cls="doc-btn-ghost discovery-hero-pdf-btn")
         questions = item.get("questions") or default_discovery_questions(track)
         grouped = _group_public_questions(questions)
-        intro_paragraphs = [P(para.strip(), cls="discovery-intro-para") for para in intro_text.split("\n\n") if para.strip()]
 
         section_cards = [
             Div(
@@ -589,9 +588,9 @@ def public_discovery_page(token: str, *, message: str = "", values: dict[str, ob
                     H2("Introduction", cls="doc-section-title"),
                     cls="doc-section-head",
                 ),
-                Div(*intro_paragraphs, cls="doc-card-body"),
+                Div(Markdown(intro_text, extensions=["nl2br"]), cls="doc-card-body"),
                 cls="doc-card",
-            ) if intro_paragraphs else "",
+            ) if intro_text else "",
             Form(
                 Div(
                     Div(
@@ -619,7 +618,7 @@ def public_discovery_page(token: str, *, message: str = "", values: dict[str, ob
                         cls="doc-section-head border-secondary border-opacity-25",
                     ),
                     Div(
-                        P(closing_text, cls="discovery-closing-copy mb-3") if closing_text else "",
+                        Div(Markdown(closing_text, extensions=["nl2br"]), cls="discovery-closing-copy mb-3") if closing_text else "",
                         P("Please don't include passwords, card details, bank credentials, BVN/NIN values, or identity document numbers.", cls="discovery-privacy-note"),
                         Button(Icon("send"), "Submit Discovery Questionnaire", type="submit", cls="doc-btn-primary"),
                         P("Your answers are shared privately with the person who sent you this link.", cls="discovery-submit-footnote mt-3 mb-0"),
@@ -638,8 +637,8 @@ def public_discovery_page(token: str, *, message: str = "", values: dict[str, ob
 
     return (
         *SEO(robots="noindex, nofollow", title=f"Project Discovery | {site_name}", description="A private project brief."),
-        Link(rel="stylesheet", href="/assets/css/doc-portal.css?v=20261203g"),
-        Link(rel="stylesheet", href="/assets/css/discovery.css?v=20261203g"),
+        Link(rel="stylesheet", href="/assets/css/doc-portal.css?v=20261203h"),
+        Link(rel="stylesheet", href="/assets/css/discovery.css?v=20261203h"),
         Meta(name="referrer", content="no-referrer"),
         Div(
             Div(

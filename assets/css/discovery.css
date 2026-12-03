@@ -189,8 +189,18 @@ html body {
 .discovery-hero-pdf-btn { width:auto !important; min-height:auto; padding:0.35rem 0.85rem; font-size:0.78rem; border-color:var(--doc-line); background:var(--doc-surface); color:var(--doc-navy-mid); flex-shrink:0; white-space:nowrap; }
 .discovery-hero-pdf-btn:hover { border-color:var(--doc-cyan-strong); background:var(--doc-cyan-tint); color:var(--doc-navy); }
 .discovery-submit-zone { background:var(--doc-navy); border-color:rgba(70, 200, 238, 0.25); color:#fff; }
-.discovery-closing-copy { color:rgba(255, 255, 255, 0.86); font-size:0.95rem; line-height:1.65; }
+.discovery-closing-copy,
+.discovery-closing-copy .faststrap-markdown p { color:rgba(255, 255, 255, 0.86); font-size:0.95rem; line-height:1.65; }
+.discovery-closing-copy .faststrap-markdown ul,
+.discovery-closing-copy .faststrap-markdown ol { color:rgba(255, 255, 255, 0.86); }
 .discovery-submit-footnote { color:rgba(255, 255, 255, 0.68); font-size:0.84rem; }
+.discovery-help-markdown { margin-top:0; margin-bottom:0.35rem; }
+.discovery-help-markdown .faststrap-markdown p,
+.discovery-help-markdown .faststrap-markdown ul,
+.discovery-help-markdown .faststrap-markdown ol { color:var(--doc-muted); font-size:0.88rem; line-height:1.55; margin-bottom:0.45rem; }
+.discovery-help-markdown .faststrap-markdown p:last-child,
+.discovery-help-markdown .faststrap-markdown ul:last-child,
+.discovery-help-markdown .faststrap-markdown ol:last-child { margin-bottom:0; }
 .discovery-intro-para { margin:0 0 .85rem; color:var(--doc-text); line-height:1.65; }
 .discovery-intro-para:last-child { margin-bottom:0; }
 .discovery-page-content .discovery-form-heading { margin-bottom:.5rem; }
