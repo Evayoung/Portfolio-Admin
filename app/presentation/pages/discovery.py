@@ -561,7 +561,7 @@ def public_discovery_page(token: str, *, message: str = "", values: dict[str, ob
     else:
         title = str((item or {}).get("project_title") or "Initial Project Discovery Questionnaire")
         body = purpose_text
-        pdf_cta = A(Icon("file-earmark-pdf"), "Download Questionnaire (PDF)", href=f"/discovery/{token}/pdf", cls="doc-btn-ghost discovery-hero-pdf-btn")
+        pdf_cta = A(Icon("file-earmark-pdf"), "Download PDF", href=f"/discovery/{token}/pdf", cls="doc-btn-ghost discovery-hero-pdf-btn")
         questions = item.get("questions") or default_discovery_questions(track)
         grouped = _group_public_questions(questions)
         intro_paragraphs = [P(para.strip(), cls="discovery-intro-para") for para in intro_text.split("\n\n") if para.strip()]
@@ -638,8 +638,8 @@ def public_discovery_page(token: str, *, message: str = "", values: dict[str, ob
 
     return (
         *SEO(robots="noindex, nofollow", title=f"Project Discovery | {site_name}", description="A private project brief."),
-        Link(rel="stylesheet", href="/assets/css/doc-portal.css?v=20261203e"),
-        Link(rel="stylesheet", href="/assets/css/discovery.css?v=20261203e"),
+        Link(rel="stylesheet", href="/assets/css/doc-portal.css?v=20261203f"),
+        Link(rel="stylesheet", href="/assets/css/discovery.css?v=20261203f"),
         Meta(name="referrer", content="no-referrer"),
         Div(
             Div(

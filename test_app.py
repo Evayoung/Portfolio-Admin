@@ -1388,7 +1388,7 @@ def test_public_discovery_page_and_pdf_route(monkeypatch) -> None:
     assert page_res.status_code == 200
     assert "Client Portal Discovery" in page_res.text
     assert "1. About your business" in page_res.text
-    assert "Download Questionnaire (PDF)" in page_res.text
+    assert "Download PDF" in page_res.text
 
     pdf_res = client.get("/discovery/public-tok-123/pdf", follow_redirects=False)
     assert pdf_res.status_code == 200

@@ -186,7 +186,7 @@ html body {
 .discovery-doc-shell .doc-card .form-label { color:var(--doc-navy); font-weight:600; font-size:0.94rem; }
 .discovery-doc-shell .doc-card .form-control { background:#fff; color:var(--doc-text); border-color:#cbd9e3; }
 .discovery-doc-shell .doc-card .form-control:focus { border-color:var(--doc-cyan-strong); box-shadow:0 0 0 0.2rem rgba(45, 184, 232, 0.2); }
-.discovery-hero-pdf-btn { min-height:auto; padding:0.42rem 0.95rem; font-size:0.82rem; border-color:var(--doc-line); background:var(--doc-surface); color:var(--doc-navy-mid); }
+.discovery-hero-pdf-btn { width:auto !important; min-height:auto; padding:0.35rem 0.85rem; font-size:0.78rem; border-color:var(--doc-line); background:var(--doc-surface); color:var(--doc-navy-mid); flex-shrink:0; white-space:nowrap; }
 .discovery-hero-pdf-btn:hover { border-color:var(--doc-cyan-strong); background:var(--doc-cyan-tint); color:var(--doc-navy); }
 .discovery-submit-zone { background:var(--doc-navy); border-color:rgba(70, 200, 238, 0.25); color:#fff; }
 .discovery-closing-copy { color:rgba(255, 255, 255, 0.86); font-size:0.95rem; line-height:1.65; }
