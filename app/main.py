@@ -39,7 +39,7 @@ def _require_admin_login(req, session):
     return Redirect(f"/login?next_path={quote(next_path, safe='/?=&')}")
 
 
-JS_VERSION = "20261203a"
+JS_VERSION = "20261204a"
 
 _ADMIN_SERVICE_WORKER = f'''const CACHE_NAME = "neo-admin-static-v6";
 const OFFLINE_URL = "/offline";

@@ -1325,6 +1325,7 @@ def document_portal_page(*, token: str, message: str = "", tone: str = "info") -
         ),
         _doc_stylesheet_link(),
         ModernToastStack(placement=ToastPlacement(position="top-right"), gap=2, id="toast-container"),
+        Script(src="/assets/js/modules/toasts.js?v=20261204a", defer=True),
         Script(f"fetch('/documents/' + {json.dumps(token)} + '/view', {{method:'POST', keepalive:true}}).catch(() => {{}});"),
         Div(
             _brand_bar(profile, document.kind),
